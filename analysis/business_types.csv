@@ -1,0 +1,171 @@
+business_type,list,industry
+physical_product,naics,31
+physical_product,naics,32
+physical_product,naics,33
+physical_product,naics,4541
+physical_product,nace,C
+physical_product,nace,G479
+physical_product,irs,Food manufacturing
+physical_product,irs,Apparel
+physical_product,irs,Leather and allied products
+physical_product,irs,Wood products
+physical_product,irs,Chemical manufacturing
+physical_product,irs,Furniture and related products
+physical_product,irs,Miscellaneous manufacturing
+physical_product,irs,Miscellaneous store retailers
+physical_product,damodaran,Apparel
+physical_product,damodaran,Household Products
+physical_product,damodaran,Furn/Home Furnishings
+physical_product,damodaran,Shoe
+physical_product,damodaran,Food Processing
+physical_product,damodaran,Recreation
+local_service,naics,2382
+local_service,naics,2383
+local_service,naics,5617
+local_service,naics,8111
+local_service,naics,8114
+local_service,naics,8121
+local_service,naics,8123
+local_service,naics,8129
+local_service,nace,N81
+local_service,nace,S95
+local_service,nace,S96
+local_service,irs,Specialty trade contractors
+local_service,irs,Automotive mechanical and electrical repair and maintenance
+local_service,irs,Automotive body shops
+local_service,irs,"Other auto repair and maintenance (including oil change, lubrication, and car washes)"
+local_service,irs,Miscellaneous repairs
+local_service,irs,Personal and laundry services
+local_service,irs,Administrative and support services
+remote_service,naics,5412
+remote_service,naics,5414
+remote_service,naics,5416
+remote_service,naics,5418
+remote_service,naics,5419
+remote_service,nace,M69
+remote_service,nace,M70
+remote_service,nace,M73
+remote_service,nace,M74
+remote_service,irs,Other accounting services
+remote_service,irs,Specialized design services
+remote_service,irs,"Management, scientific, and technical consulting services"
+remote_service,irs,Advertising and related services
+remote_service,irs,Market research and public opinion polling
+remote_service,irs,Other miscellaneous services
+remote_service,damodaran,Business & Consumer Services
+remote_service,damodaran,Advertising
+remote_service,damodaran,Information Services
+food_and_beverage,naics,7223
+food_and_beverage,naics,7224
+food_and_beverage,naics,7225
+food_and_beverage,naics,3118
+food_and_beverage,nace,I56
+food_and_beverage,irs,Restaurants (full & limited service) and drinking places
+food_and_beverage,irs,Food manufacturing
+food_and_beverage,damodaran,Restaurant/Dining
+food_and_beverage,damodaran,Food Processing
+retail_store,naics,441
+retail_store,naics,442
+retail_store,naics,443
+retail_store,naics,444
+retail_store,naics,445
+retail_store,naics,446
+retail_store,naics,448
+retail_store,naics,451
+retail_store,naics,452
+retail_store,naics,453
+retail_store,nace,G47
+retail_store,irs,Building material and garden equipment and supplies dealers
+retail_store,irs,Food and beverage stores
+retail_store,irs,Furniture and home furnishing retailers
+retail_store,irs,Electronic and appliance retailers (including computers)
+retail_store,irs,General merchandise retailers
+retail_store,irs,Health and personal care retailers
+retail_store,irs,Clothing and accessories retailers
+retail_store,irs,"Sporting goods, hobby, book, and music retailers"
+retail_store,irs,Miscellaneous store retailers
+retail_store,damodaran,Retail (Special Lines)
+retail_store,damodaran,Retail (General)
+retail_store,damodaran,Retail (Grocery and Food)
+retail_store,damodaran,Retail (Building Supply)
+subscription,naics,5112
+subscription,naics,5182
+subscription,naics,5191
+subscription,nace,J58
+subscription,nace,J63
+subscription,irs,Publishing industries
+subscription,irs,"Data processing, hosting, and related services"
+subscription,irs,Web search portals
+subscription,damodaran,Software (System & Application)
+subscription,damodaran,Information Services
+subscription,damodaran,Publishing & Newspapers
+marketplace,naics,4251
+marketplace,naics,5191
+marketplace,naics,5614
+marketplace,nace,J63
+marketplace,nace,N79
+marketplace,irs,Wholesale electronic markets and agents and brokers
+marketplace,irs,Web search portals
+marketplace,irs,"Data processing, hosting, and related services"
+marketplace,damodaran,Software (Internet)
+marketplace,damodaran,Retail (General)
+software,naics,5112
+software,naics,5182
+software,naics,5191
+software,naics,5415
+software,nace,J62
+software,nace,J63
+software,irs,Computer systems design services
+software,irs,"Data processing, hosting, and related services"
+software,irs,Web search portals
+software,damodaran,Software (System & Application)
+software,damodaran,Software (Internet)
+software,damodaran,Software (Entertainment)
+software,damodaran,Computer Services
+content_creator,naics,5111
+content_creator,naics,5121
+content_creator,naics,5122
+content_creator,naics,7115
+content_creator,nace,J58
+content_creator,nace,J59
+content_creator,nace,R90
+content_creator,irs,Motion picture and sound recording
+content_creator,irs,Publishing industries
+content_creator,irs,"Performing arts, spectator sports, and related industries"
+content_creator,damodaran,Entertainment
+content_creator,damodaran,Broadcasting
+content_creator,damodaran,Publishing & Newspapers
+physical_product,sic,20
+physical_product,sic,22
+physical_product,sic,23
+physical_product,sic,25
+physical_product,sic,284
+physical_product,sic,31
+physical_product,sic,39
+physical_product,sic,5961
+local_service,sic,17
+local_service,sic,72
+local_service,sic,734
+local_service,sic,75
+local_service,sic,76
+remote_service,sic,731
+remote_service,sic,738
+remote_service,sic,87
+food_and_beverage,sic,58
+retail_store,sic,52
+retail_store,sic,53
+retail_store,sic,54
+retail_store,sic,56
+retail_store,sic,57
+retail_store,sic,59
+subscription,sic,7372
+subscription,sic,7374
+subscription,sic,27
+marketplace,sic,5961
+marketplace,sic,7370
+marketplace,sic,7389
+software,sic,737
+content_creator,sic,27
+content_creator,sic,483
+content_creator,sic,78
+content_creator,sic,79

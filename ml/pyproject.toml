@@ -9,6 +9,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Offline data pipeline; left out of the service image.
+pipeline = ["polars>=1.30", "fastexcel>=0.14"]
 dev = ["pytest>=8", "httpx2", "ruff>=0.14", "pip-audit>=2.9"]
 
 [build-system]
@@ -20,7 +22,8 @@ where = ["service"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["pipeline"]
 
 [tool.ruff]
 line-length = 100
-src = ["service"]
+src = ["service", "pipeline"]
