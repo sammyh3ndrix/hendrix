@@ -46,7 +46,7 @@ tasks:
   test:
     desc: Every test suite
     cmds:
-      - cd api && go test -race ./...
+      - cd api && TEST_DATABASE_URL="$DATABASE_URL" go test -race ./...
       - cd web && npm run typecheck && npm run lint
       - cd ml && .venv/bin/pytest -q
       - task: db:test

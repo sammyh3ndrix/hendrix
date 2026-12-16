@@ -4,7 +4,7 @@ Working notes. These get revised as we decide things, then turned into the final
 
 Last updated: 2026-12-08
 
-**Status:** step 0 (project foundation) scaffolded and passing locally: web, api, ml, supabase (RLS + pgTAP), infra (Terraform), deploy, CI. Next: step 0.5, the walking skeleton. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
+**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits, thickened in later steps: monthly steps instead of weekly; assumptions drawn independently; numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Next: step 1. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
 
 ---
 

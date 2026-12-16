@@ -36,6 +36,12 @@ task dev         # API on :8080, web on :3000, ML service on :8000
 task test        # every test suite, including the RLS policy tests
 ```
 
+Set `SUPABASE_ANON_KEY` in `.env` to the key `npx supabase status -o env` prints.
+
+Without `ANTHROPIC_API_KEY`, the app runs in **demo mode**: the engine, saving and streaming are real, but the numbers are samples and no AI reads the idea. Put a key in `.env` and restart the API to connect Claude.
+
+No Go installed? `docker compose up --build api` runs the API in a container.
+
 ## Quality and security gates (every push and pull request)
 
 - **Tests:** Go tests (with the race detector), TypeScript type checks and lint, Python tests and lint, pgTAP tests proving one user can't touch another's data, the Supabase database linter, and `terraform validate`.

@@ -1,6 +1,17 @@
 # Local development. The database comes from the Supabase CLI (`task db:start`);
-# Go and Next.js run natively with hot reload (`task dev`). This file runs the ML service.
+# Next.js runs natively with hot reload, and so does Go if you have it (`task dev`).
+# This file runs the ML service, and the API for anyone without Go: `docker compose up --build api`.
 services:
+  api:
+    build: ./api
+    ports: ["127.0.0.1:8080:8080"]
+    env_file: .env
+    environment:
+      # Inside a container, localhost is the container itself.
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:44322/postgres
+      SUPABASE_INTERNAL_URL: http://host.docker.internal:44321
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
   ml:
     build: ./ml
     ports: ["127.0.0.1:8000:8000"]

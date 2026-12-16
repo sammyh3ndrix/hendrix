@@ -13,7 +13,7 @@ import (
 
 func testServer() http.Handler {
 	cfg := config.Config{Env: "ci", Version: "test", AllowedOrigins: []string{"http://localhost:3000"}}
-	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	return New(cfg, slog.New(slog.NewTextHandler(io.Discard, nil)), Deps{})
 }
 
 func TestHealth(t *testing.T) {

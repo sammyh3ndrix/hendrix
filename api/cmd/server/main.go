@@ -11,8 +11,11 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/sammyh3ndrix/hendrix/api/internal/agent"
+	"github.com/sammyh3ndrix/hendrix/api/internal/auth"
 	"github.com/sammyh3ndrix/hendrix/api/internal/config"
 	"github.com/sammyh3ndrix/hendrix/api/internal/httpapi"
+	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
 
 func main() {
@@ -29,17 +32,33 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	db, err := store.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	verifier, err := auth.NewSupabase(ctx, cfg.SupabaseURL, cfg.SupabaseInternalURL)
+	if err != nil {
+		return err
+	}
+	var ai agent.Agent = agent.Demo{Delay: 40 * time.Millisecond}
+	if cfg.Demo() {
+		log.Warn("ANTHROPIC_API_KEY is not set: running in demo mode with sample numbers")
+	} else {
+		ai = agent.NewClaude(cfg.AnthropicAPIKey)
+	}
+
 	srv := &http.Server{
 		Addr:              cfg.Addr,
-		Handler:           httpapi.New(cfg, log),
+		Handler:           httpapi.New(cfg, log, httpapi.Deps{Auth: verifier, Store: db, Agent: ai}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
 		IdleTimeout:       120 * time.Second,
 		// No WriteTimeout: chat replies stream over SSE for as long as they take.
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	errCh := make(chan error, 1)
 	go func() {

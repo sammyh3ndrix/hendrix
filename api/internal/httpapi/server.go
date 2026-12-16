@@ -8,23 +8,56 @@ import (
 	"slices"
 	"time"
 
+	"github.com/sammyh3ndrix/hendrix/api/internal/agent"
+	"github.com/sammyh3ndrix/hendrix/api/internal/auth"
 	"github.com/sammyh3ndrix/hendrix/api/internal/config"
+	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
 
+// Deps are the parts the routes are built on.
+type Deps struct {
+	Auth  auth.Verifier
+	Store *store.Store
+	Agent agent.Agent
+}
+
 // New returns the root handler with every route and middleware attached.
-func New(cfg config.Config, log *slog.Logger) http.Handler {
+func New(cfg config.Config, log *slog.Logger, d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", health(cfg))
+
+	h := &ideas{cfg: cfg, log: log, store: d.Store, agent: d.Agent}
+	mux.HandleFunc("GET /api/v1/ideas", signedIn(d.Auth, h.list))
+	mux.HandleFunc("POST /api/v1/ideas", signedIn(d.Auth, h.create))
+	mux.HandleFunc("GET /api/v1/ideas/{id}", signedIn(d.Auth, h.get))
+	mux.HandleFunc("POST /api/v1/ideas/{id}/messages", signedIn(d.Auth, h.message))
 	return recoverer(log, logRequests(log, securityHeaders(cors(cfg.AllowedOrigins, mux))))
 }
 
+// signedIn lets a request through only with a valid token. Guests have one too.
+func signedIn(v auth.Verifier, next func(http.ResponseWriter, *http.Request, auth.User)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		u, err := v.Verify(r)
+		if err != nil {
+			writeError(w, http.StatusUnauthorized, "unauthorized", "Please reload the page to sign in again.")
+			return
+		}
+		next(w, r, u)
+	}
+}
+
 func health(cfg config.Config) http.HandlerFunc {
+	ai := "claude"
+	if cfg.Demo() {
+		ai = "demo"
+	}
 	return func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{
 			"status":  "ok",
 			"service": "api",
 			"env":     cfg.Env,
 			"version": cfg.Version,
+			"ai":      ai,
 		})
 	}
 }
@@ -83,6 +116,9 @@ func (s *statusRecorder) Flush() {
 		f.Flush()
 	}
 }
+
+// Unwrap lets http.ResponseController reach the connection's deadlines.
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
