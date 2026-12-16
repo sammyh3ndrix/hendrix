@@ -1,0 +1,58 @@
+# https://taskfile.dev — `task --list` shows everything.
+version: "3"
+
+dotenv: [".env"]
+
+tasks:
+  setup:
+    desc: Install dependencies for every part
+    cmds:
+      - cd web && npm install
+      - cd ml && python -m venv .venv && .venv/bin/pip install -e ".[dev]"
+      - cd api && go mod download
+
+  db:start:
+    desc: Start local Supabase (Postgres, Auth, Studio) and apply migrations
+    cmd: npx supabase start
+
+  db:stop:
+    cmd: npx supabase stop
+
+  db:reset:
+    desc: Recreate the local database from migrations + seed
+    cmd: npx supabase db reset
+
+  db:test:
+    desc: pgTAP policy tests (RLS) + database linter
+    cmds:
+      - npx supabase test db
+      - npx supabase db lint --level warning
+
+  dev:
+    desc: Run API, web and ML service with hot reload
+    deps: [dev:api, dev:web, dev:ml]
+
+  dev:api:
+    dir: api
+    cmd: go run ./cmd/server
+
+  dev:web:
+    dir: web
+    cmd: npm run dev
+
+  dev:ml:
+    cmd: docker compose up --build ml
+
+  test:
+    desc: Every test suite
+    cmds:
+      - cd api && go test -race ./...
+      - cd web && npm run typecheck && npm run lint
+      - cd ml && .venv/bin/pytest -q
+      - task: db:test
+
+  infra:plan:
+    dir: infra
+    cmds:
+      - terraform init
+      - terraform plan

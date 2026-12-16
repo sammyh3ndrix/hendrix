@@ -1,0 +1,27 @@
+# /api/* goes to Go; everything else to Next.js. SSE and WebSockets pass through as-is.
+(stack) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	handle /api/* {
+		# flush_interval -1: send each SSE event immediately instead of buffering.
+		reverse_proxy {args[0]}-api:8080 {
+			flush_interval -1
+		}
+	}
+	handle {
+		reverse_proxy {args[0]}-web:3000
+	}
+}
+
+{$DOMAIN} {
+	import stack production
+}
+
+staging.{$DOMAIN} {
+	import stack staging
+}

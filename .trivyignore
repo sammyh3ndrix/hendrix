@@ -1,0 +1,9 @@
+# Every ignore needs a reason. Review these when the setup changes.
+
+# Egress to 0.0.0.0/0: the server must reach Claude, Supabase, ECR, GitHub and package
+# mirrors, whose IPs change. Egress is limited to ports 443, 80, 5432 and 6543 instead.
+AWS-0104
+
+# S3 customer-managed KMS keys cost $1/month each; buckets use S3-managed encryption
+# (on by default), block all public access, and are reachable only by the app role.
+AWS-0132

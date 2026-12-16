@@ -1,0 +1,34 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.tfvars
+!*.tfvars.example
+*.pem
+
+# Data and build outputs (data lives in S3, artifacts are built)
+/data/
+/artifacts/models/
+node_modules/
+.next/
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Terraform
+infra/.terraform/
+*.tfstate
+*.tfstate.*
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

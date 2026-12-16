@@ -1,0 +1,55 @@
+# One Hendrix stack (production or staging) on the EC2 instance.
+# Run by deploy/deploy.sh as: docker compose -p hendrix-$STACK -f compose.yaml up -d
+# Images come from ECR; secrets come from SSM Parameter Store via the generated env file.
+
+x-logging: &logging
+  driver: awslogs
+  options:
+    awslogs-region: ${AWS_REGION}
+    awslogs-group: /hendrix/app
+    awslogs-stream: ${STACK}
+
+services:
+  web:
+    image: ${REGISTRY}/hendrix/web:${TAG}
+    restart: unless-stopped
+    env_file: ${ENV_FILE}
+    mem_limit: 320m
+    logging: *logging
+    networks:
+      edge:
+        aliases: ["${STACK}-web"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    image: ${REGISTRY}/hendrix/api:${TAG}
+    restart: unless-stopped
+    env_file: ${ENV_FILE}
+    environment:
+      HENDRIX_ENV: ${STACK}
+      ML_URL: http://ml:8000
+    mem_limit: 192m
+    logging: *logging
+    networks:
+      edge:
+        aliases: ["${STACK}-api"]
+      internal: {}
+
+  ml:
+    image: ${REGISTRY}/hendrix/ml:${TAG}
+    restart: unless-stopped
+    env_file: ${ENV_FILE}
+    mem_limit: 640m
+    logging: *logging
+    networks:
+      internal: {}   # never reachable from Caddy or the internet
+
+networks:
+  edge:
+    external: true
+    name: edge
+  internal: {}

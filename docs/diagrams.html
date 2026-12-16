@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Business Idea Simulator: diagrams</title>
+<style>
+  :root { color-scheme: light dark; --bg:#fafaf9; --fg:#1c1917; --muted:#78716c; --card:#ffffff; --line:#e7e5e4; }
+  [data-theme="dark"] { --bg:#0c0a09; --fg:#f5f5f4; --muted:#a8a29e; --card:#1c1917; --line:#292524; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg);
+         font: clamp(15px, 0.9rem + 0.2vw, 17px)/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line);
+           padding:12px clamp(16px, 4vw, 48px); display:flex; gap:16px; align-items:center; z-index:1; }
+  header h1 { font-size:1rem; margin:0; font-weight:600; }
+  header button { margin-left:auto; background:var(--card); color:var(--fg); border:1px solid var(--line);
+                  border-radius:6px; padding:6px 12px; cursor:pointer; font:inherit; }
+  nav { padding:16px clamp(16px, 4vw, 48px) 0; display:flex; flex-wrap:wrap; gap:8px; }
+  nav a { color:var(--muted); text-decoration:none; font-size:.875rem; border:1px solid var(--line);
+          border-radius:999px; padding:2px 10px; }
+  nav a:hover { color:var(--fg); }
+  main { padding:16px clamp(16px, 4vw, 48px) 64px; display:grid; gap:24px;
+         grid-template-columns:repeat(auto-fit, minmax(min(100%, 640px), 1fr)); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:20px; overflow:auto; }
+  section h2 { font-size:1rem; margin:0 0 12px; font-weight:600; }
+  .mermaid { display:flex; justify-content:center; }
+  .mermaid svg { max-width:100%; height:auto; }
+  p.note { color:var(--muted); font-size:.875rem; padding:0 clamp(16px, 4vw, 48px); margin:12px 0 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Business Idea Simulator: visual workflows</h1>
+  <button id="theme" type="button">Dark mode</button>
+</header>
+<p class="note">Generated from solution-notes.md. Edit the notes, then run build_diagrams.py to refresh.</p>
+<nav><a href="#d1">3. The big picture</a><a href="#d2">22.2 User journey: first visit to real evidence</a><a href="#d3">22.3 One chat turn, behind the scenes</a><a href="#d4">22.4 How the canvas fills in</a><a href="#d5">22.5 Closing the loop: real results update the plan</a><a href="#d6">22.6 How the platform gets smarter</a><a href="#d7">22.7 Voice mode</a><a href="#d8">22.8 Guest to account</a><a href="#d9">22.9 Context across a user&#x27;s ideas</a><a href="#d10">22.10 Export to a repo</a><a href="#d11">22.11 How the parts talk</a><a href="#d12">22.12 Opening the control tower</a><a href="#d13">22.13 Background jobs</a><a href="#d14">22.14 From code change to production</a><a href="#d15">22.15 Branching a conversation</a><a href="#d16">22.16 Data model (main tables)</a><a href="#d17">22.17 Live sync across devices</a></nav>
+<main><section id="d1"><h2>3. The big picture</h2><pre class="mermaid">flowchart LR
+  subgraph Offline[&quot;Offline pipeline&quot;]
+    SRC[Public sources] --&gt;|Python: download| RAW[(data/raw)]
+    RAW --&gt;|Python: clean| PQ[(data/processed&lt;br/&gt;Parquet)]
+    PQ --&gt;|R: fit ranges, survival| PRI[priors.json&lt;br/&gt;+ methodology report]
+    PQ --&gt;|Python + PyTorch: fine-tune, train| MOD[Idea Encoder + heads&lt;br/&gt;Success models]
+    MOD --&gt;|ONNX export + int8 quantization| ONNX[Quantized models]
+    ONNX --&gt;|embed past launches| LAN[(LanceDB:&lt;br/&gt;past launches)]
+    PRI --&gt;|chunk + embed| VEC[(pgvector:&lt;br/&gt;knowledge chunks)]
+  end
+  subgraph Live[&quot;Live platform (AWS EC2, Docker Compose)&quot;]
+    UI[Next.js / TypeScript] &lt;--&gt;|HTTP + streaming| GO[Go API + agent loop]
+    GO &lt;--&gt;|tools, structured output| CL[Claude API]
+    GO &lt;--&gt;|internal HTTP| ML[Python ML service&lt;br/&gt;ONNX Runtime]
+    ONNX --&gt; ML
+    LAN --&gt; ML
+    GO --&gt; SIM[Go simulation engine]
+    PRI --&gt; SIM
+    GO &lt;--&gt; DB[(Supabase Postgres&lt;br/&gt;+ pgvector)]
+    VEC --- DB
+    GO --&gt; OBS[Logs, traces, cost]
+  end</pre></section><section id="d2"><h2>22.2 User journey: first visit to real evidence</h2><pre class="mermaid">flowchart TD
+  A[&quot;Lands on home page&quot;] --&gt; B[&quot;Types idea in the hero chat box&quot;]
+  B --&gt; C[&quot;Guest account created silently&quot;]
+  C --&gt; D[&quot;Workspace opens: canvas left, chat right&quot;]
+  D --&gt; E[&quot;Interview: 2-3 questions at a time&quot;]
+  E --&gt; F{&quot;Knows what, who, where?&quot;}
+  F -- No --&gt; E
+  F -- Yes --&gt; G[&quot;Competitor scan and reality data&quot;]
+  G --&gt; H[&quot;Price and remaining assumptions&quot;]
+  H --&gt; I[&quot;First simulation runs&quot;]
+  I --&gt; J[&quot;Read results: ranges, cash, odds, what matters&quot;]
+  J --&gt; K[&quot;Explore: sliders, goal solver, stress tests, versions&quot;]
+  K --&gt; L{&quot;Save or export?&quot;}
+  L -- Not yet --&gt; K
+  L -- Yes --&gt; M[&quot;Sign in: GitHub, Google, email&quot;]
+  M --&gt; N[&quot;Export: document, website, repo, issues&quot;]
+  N --&gt; O[&quot;Run tests: website tracker and manual results&quot;]
+  O --&gt; P[&quot;Evidence updates the assumptions&quot;]
+  P --&gt; J</pre></section><section id="d3"><h2>22.3 One chat turn, behind the scenes</h2><pre class="mermaid">sequenceDiagram
+  participant U as User browser
+  participant G as Go API
+  participant M as ML service
+  participant V as pgvector
+  participant C as Claude
+  participant E as Engine
+  U-&gt;&gt;G: Message, stream opens
+  G-&gt;&gt;G: Input guardrails
+  G-&gt;&gt;M: Classify and embed
+  M--&gt;&gt;G: Type, industry, embedding
+  par Retrieval
+    G-&gt;&gt;M: Similar launches from LanceDB
+  and
+    G-&gt;&gt;V: Knowledge chunks
+  and
+    G-&gt;&gt;G: Priors lookup
+  end
+  G-&gt;&gt;C: System prompt, tools, context pack, recent turns
+  C--&gt;&gt;G: Text and tool calls
+  G-&gt;&gt;E: run_simulation
+  E--&gt;&gt;G: Results
+  G--&gt;&gt;U: canvas.patch, new charts
+  G-&gt;&gt;C: Tool results
+  C--&gt;&gt;G: Reply with source IDs and canvas references
+  G-&gt;&gt;G: Number, citation and address checks
+  G--&gt;&gt;U: text.delta, then turn.done
+  G-&gt;&gt;G: Log tokens, cost, checks</pre></section><section id="d4"><h2>22.4 How the canvas fills in</h2><pre class="mermaid">stateDiagram-v2
+  [*] --&gt; Empty
+  Empty --&gt; Understanding: first message
+  Understanding --&gt; Model: drivers known
+  Model --&gt; FirstResults: enough to run
+  FirstResults --&gt; Reality: retrieval and competitors done
+  Reality --&gt; WhatMatters: sensitivity computed
+  WhatMatters --&gt; Tools: user explores
+  Tools --&gt; Evidence: tests started
+  Evidence --&gt; FirstResults: new evidence reruns the model</pre></section><section id="d5"><h2>22.5 Closing the loop: real results update the plan</h2><pre class="mermaid">flowchart LR
+  A[&quot;Website tracker: visitors, clicks, sign-ups&quot;] --&gt; C[&quot;Go: validate and store evidence&quot;]
+  B[&quot;Typed in chat: 12 bookings this week&quot;] --&gt; C
+  C --&gt; D[&quot;Bayesian update: prior range plus evidence gives a narrower range&quot;]
+  D --&gt; E[&quot;Engine reruns 10,000 paths&quot;]
+  E --&gt; F[&quot;Canvas: before and after ranges, odds change&quot;]
+  F --&gt; G[&quot;Claude explains and suggests the next test&quot;]
+  D --&gt; H[&quot;Opt-in: anonymized result joins the shared pool&quot;]</pre></section><section id="d6"><h2>22.6 How the platform gets smarter</h2><pre class="mermaid">flowchart LR
+  subgraph Signals
+    A1[&quot;Real test results, opt-in&quot;]
+    A2[&quot;User corrections to type or industry&quot;]
+    A3[&quot;Thumbs up or down, edited defaults&quot;]
+    A4[&quot;Competitor and price research cache&quot;]
+    A5[&quot;Which sources and launches users open&quot;]
+  end
+  subgraph Pipeline[&quot;Nightly, monthly, quarterly&quot;]
+    P1[&quot;Anonymize and aggregate, minimum group size&quot;]
+    P2[&quot;Bayesian update of priors by industry and country&quot;]
+    P3[&quot;Calibration: did reality land inside our ranges?&quot;]
+    P4[&quot;Retrain Idea Encoder and success models&quot;]
+    P5[&quot;Grow the eval set from failures&quot;]
+  end
+  A1 --&gt; P1 --&gt; P2
+  A1 --&gt; P3
+  A2 --&gt; P4
+  A3 --&gt; P5
+  A4 --&gt; P2
+  A5 --&gt; P4
+  P2 --&gt; Q[&quot;Quality gate: evals and metrics must not drop&quot;]
+  P3 --&gt; Q
+  P4 --&gt; Q
+  P5 --&gt; Q
+  Q --&gt; R[&quot;New versioned priors, models, prompts&quot;]
+  R --&gt; S[&quot;Better defaults, ranges, matches, answers&quot;]
+  S --&gt; A1</pre></section><section id="d7"><h2>22.7 Voice mode</h2><pre class="mermaid">sequenceDiagram
+  participant U as User
+  participant B as Browser and orb
+  participant G as Go API
+  participant S as ElevenLabs speech-to-text
+  participant C as Claude
+  participant T as ElevenLabs text-to-speech
+  U-&gt;&gt;B: Speaks
+  B-&gt;&gt;G: Audio stream over WebSocket
+  G-&gt;&gt;S: Audio
+  S--&gt;&gt;G: Partial and final transcript
+  G--&gt;&gt;B: Transcript shown in chat
+  G-&gt;&gt;C: Normal agent turn with voice style
+  C--&gt;&gt;G: Reply text and tool calls
+  G--&gt;&gt;B: canvas.patch
+  G-&gt;&gt;T: Reply, sentence by sentence
+  T--&gt;&gt;G: Audio chunks
+  G--&gt;&gt;B: Audio plays, orb animates
+  U-&gt;&gt;B: Interrupts
+  B-&gt;&gt;G: Stop playback, cancel rest of reply</pre></section><section id="d8"><h2>22.8 Guest to account</h2><pre class="mermaid">stateDiagram-v2
+  [*] --&gt; Visitor
+  Visitor --&gt; Guest: types first idea
+  Guest --&gt; Guest: chats within allowance
+  Guest --&gt; SignedIn: save, export, second idea, or limit reached
+  Guest --&gt; Removed: no sign-in for 7 days
+  SignedIn --&gt; SignedIn: links more sign-in methods
+  SignedIn --&gt; Removed: deletes account
+  Removed --&gt; [*]</pre></section><section id="d9"><h2>22.9 Context across a user&#x27;s ideas</h2><pre class="mermaid">flowchart TD
+  P[&quot;Founder profile: location, currency, language, budget, hours, skills. Visible and editable&quot;]
+  I1[&quot;Idea A: own chat, canvas, assumptions&quot;]
+  I2[&quot;Idea B: own chat, canvas, assumptions&quot;]
+  I3[&quot;Idea C: own chat, canvas, assumptions&quot;]
+  P --&gt; I1
+  P --&gt; I2
+  P --&gt; I3
+  I1 -. &quot;only when the user asks: mention, compare, search&quot; .-&gt; I2</pre></section><section id="d10"><h2>22.10 Export to a repo</h2><pre class="mermaid">flowchart TD
+  A[&quot;Click Create repo&quot;] --&gt; B{&quot;Destination&quot;}
+  B -- &quot;GitHub or GitLab&quot; --&gt; C{&quot;Repo permission granted?&quot;}
+  C -- No --&gt; D[&quot;Ask for repo permission, with explanation&quot;]
+  D --&gt; C
+  C -- Yes --&gt; E[&quot;Pick template by business type&quot;]
+  B -- ZIP --&gt; E
+  E --&gt; F[&quot;Claude fills in text only&quot;]
+  F --&gt; G[&quot;Go validates files against the template&quot;]
+  G --&gt; H[&quot;Preview: name, private by default, file list&quot;]
+  H --&gt; I{&quot;User confirms?&quot;}
+  I -- No --&gt; J[&quot;Nothing created&quot;]
+  I -- Yes --&gt; K[&quot;New repo, one commit, issues created&quot;]
+  K --&gt; L[&quot;Optional: switch on the website tracker&quot;]</pre></section><section id="d11"><h2>22.11 How the parts talk</h2><pre class="mermaid">flowchart LR
+  B[&quot;Browser: Next.js&quot;]
+  G[&quot;Go API&quot;]
+  M[&quot;ML service&quot;]
+  X[&quot;Claude, ElevenLabs, GitHub, GitLab, YouTube&quot;]
+  W[&quot;Exported websites&quot;]
+  B -- &quot;REST: ideas, sliders, exports, settings&quot; --&gt; G
+  G -- &quot;SSE: chat text, canvas patches, status&quot; --&gt; B
+  B &lt;--&gt;|&quot;WebSocket: voice audio and transcripts&quot;| G
+  W -- &quot;REST beacon: visits, clicks, sign-ups&quot; --&gt; G
+  G -- &quot;REST, internal only&quot; --&gt; M
+  G -- &quot;Official APIs and SDKs&quot; --&gt; X</pre></section><section id="d12"><h2>22.12 Opening the control tower</h2><pre class="mermaid">flowchart TD
+  A[&quot;Signs in: GitHub, Google or email&quot;] --&gt; B{&quot;Role in app_metadata&quot;}
+  B -- user --&gt; C[&quot;Normal workspace; /admin returns not found&quot;]
+  B -- admin --&gt; D{&quot;Two-factor code verified?&quot;}
+  D -- No --&gt; E[&quot;Ask for authenticator code&quot;]
+  E --&gt; D
+  D -- Yes --&gt; F[&quot;Control tower opens&quot;]
+  F --&gt; G{&quot;Dangerous action? rollback, kill switch, delete&quot;}
+  G -- Yes --&gt; H[&quot;Ask for code again&quot;]
+  H --&gt; I[&quot;Action runs and is written to the audit log&quot;]
+  G -- No --&gt; I
+  A --&gt; J[&quot;New device or location: email alert to owner&quot;]</pre></section><section id="d13"><h2>22.13 Background jobs</h2><pre class="mermaid">sequenceDiagram
+  participant U as User browser
+  participant G as Go API
+  participant Q as River queue in Postgres
+  participant W as Go worker
+  participant X as External services
+  U-&gt;&gt;G: Generate document or create repo
+  G-&gt;&gt;Q: Insert job
+  G--&gt;&gt;U: Job started, progress stream opens
+  W-&gt;&gt;Q: Pick up job
+  W-&gt;&gt;X: Claude, Pandoc worker, GitHub or GitLab
+  X--&gt;&gt;W: Results
+  W--&gt;&gt;U: Progress updates via SSE
+  alt Success
+    W-&gt;&gt;Q: Mark done, save output
+    W--&gt;&gt;U: Done, link to result
+  else Failure
+    W-&gt;&gt;Q: Retry with backoff
+    Q--&gt;&gt;W: Gives up after max attempts
+    W--&gt;&gt;U: Clear error, nothing half-created
+  end</pre></section><section id="d14"><h2>22.14 From code change to production</h2><pre class="mermaid">flowchart LR
+  A[&quot;Push branch&quot;] --&gt; S[&quot;Security: secrets, CodeQL, gosec, dependencies, containers, RLS lint&quot;]
+  S --&gt; B[&quot;Lint and unit tests&quot;]
+  B --&gt; C[&quot;Engine property and golden tests&quot;]
+  C --&gt; D[&quot;Build all services&quot;]
+  D --&gt; E[&quot;Integration tests with Docker Compose&quot;]
+  E --&gt; F[&quot;AI eval subset&quot;]
+  F --&gt; G[&quot;End-to-end tests against the full stack&quot;]
+  G --&gt; H{&quot;Merge?&quot;}
+  H -- No --&gt; A
+  H -- Yes --&gt; I[&quot;Database migrations&quot;]
+  I --&gt; J[&quot;Staging deploy and smoke tests&quot;]
+  J --&gt; K[&quot;Production deploy (manual approval)&quot;]
+  K --&gt; L[&quot;Watch control tower: errors, latency, spend&quot;]</pre></section><section id="d15"><h2>22.15 Branching a conversation</h2><pre class="mermaid">gitGraph
+  commit id: &quot;Phone cases on TikTok&quot;
+  commit id: &quot;Who buys? Teens, online&quot;
+  commit id: &quot;Competitors found&quot;
+  branch premium-pricing
+  commit id: &quot;What if 40 dollars?&quot;
+  commit id: &quot;Fewer sales, more margin&quot;
+  checkout main
+  commit id: &quot;Price set at 25&quot;
+  branch local-markets
+  commit id: &quot;Sell at weekend markets&quot;
+  branch summer-only
+  commit id: &quot;Summer markets only&quot;
+  checkout main
+  commit id: &quot;First results&quot;
+  merge premium-pricing id: &quot;Use 40 dollar price in main&quot;</pre></section><section id="d16"><h2>22.16 Data model (main tables)</h2><pre class="mermaid">erDiagram
+  USERS ||--|| FOUNDER_PROFILES : has
+  USERS ||--o{ FOLDERS : owns
+  FOLDERS ||--o{ IDEAS : contains
+  USERS ||--o{ IDEAS : owns
+  IDEAS ||--o{ BRANCHES : has
+  BRANCHES ||--o{ MESSAGES : &quot;points to latest&quot;
+  MESSAGES ||--o{ MESSAGES : &quot;parent of&quot;
+  BRANCHES ||--o{ CANVAS_STATES : &quot;versions&quot;
+  CANVAS_STATES ||--o{ SIMULATION_RUNS : produces
+  IDEAS ||--o{ DOCUMENTS : generates
+  IDEAS ||--o{ EXPORTS : creates
+  IDEAS ||--o{ EXPERIMENTS : tracks
+  EXPERIMENTS ||--o{ EVIDENCE_EVENTS : receives
+  MESSAGES ||--o{ AI_TURNS : &quot;logged as&quot;
+  USERS ||--o{ FEEDBACK : gives</pre></section><section id="d17"><h2>22.17 Live sync across devices</h2><pre class="mermaid">sequenceDiagram
+  participant P as Phone browser
+  participant G1 as Go instance A
+  participant DB as Postgres event log
+  participant G2 as Go instance B
+  participant L as Laptop browser
+  P-&gt;&gt;G1: Sends message
+  G1-&gt;&gt;DB: Save message, append event 41
+  DB--&gt;&gt;G2: NOTIFY new event for this user
+  G2--&gt;&gt;L: Event 41: message appears
+  G1-&gt;&gt;G1: Claude reply streams
+  loop Every 50 ms
+    G1--&gt;&gt;P: Text delta
+    G1-&gt;&gt;DB: Append delta event
+    DB--&gt;&gt;G2: NOTIFY
+    G2--&gt;&gt;L: Same text delta, typewriter on laptop too
+  end
+  G1-&gt;&gt;DB: Reply saved, event 57
+  Note over L,G2: Laptop sleeps, wakes later
+  L-&gt;&gt;G2: Reconnect: last seen event 57
+  G2-&gt;&gt;DB: Events after 57
+  DB--&gt;&gt;G2: Missed events
+  G2--&gt;&gt;L: Catch up</pre></section></main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  const sources = [...document.querySelectorAll(".mermaid")].map(el => el.textContent);
+  async function render(dark) {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    document.getElementById("theme").textContent = dark ? "Light mode" : "Dark mode";
+    mermaid.initialize({ startOnLoad:false, theme: dark ? "dark" : "neutral", securityLevel:"strict" });
+    document.querySelectorAll(".mermaid").forEach((el, i) => {
+      el.removeAttribute("data-processed");
+      el.textContent = sources[i];
+    });
+    await mermaid.run();
+  }
+  let dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  render(dark);
+  document.getElementById("theme").addEventListener("click", () => render(dark = !dark));
+</script>
+</body>
+</html>

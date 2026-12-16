@@ -1,0 +1,8 @@
+# Local development. The database comes from the Supabase CLI (`task db:start`);
+# Go and Next.js run natively with hot reload (`task dev`). This file runs the ML service.
+services:
+  ml:
+    build: ./ml
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      HENDRIX_VERSION: local
