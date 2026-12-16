@@ -187,14 +187,17 @@ func TestGuestLimits(t *testing.T) {
 }
 
 // broken fails, after optionally writing something.
-type broken struct{ first string }
+type broken struct {
+	first string
+	use   store.Usage
+}
 
 func (broken) Model() string { return "broken" }
 func (b broken) Reply(_ context.Context, t agent.Turn) (store.Usage, error) {
 	if b.first != "" {
 		t.Text(b.first)
 	}
-	return store.Usage{}, errors.New("secret detail")
+	return b.use, errors.New("secret detail")
 }
 
 func TestFailedReplies(t *testing.T) {
@@ -206,6 +209,17 @@ func TestFailedReplies(t *testing.T) {
 		if code != 200 || !strings.Contains(stream, "reply_failed") || strings.Contains(stream, "secret") {
 			t.Fatalf("failed reply: %d %s", code, stream)
 		}
+	}
+
+	// Once tokens were spent, a failure uses up a message like any other reply.
+	h = start(t, broken{use: store.Usage{InputTokens: 1}}, 0)
+	guest = h.user("guest:")
+	path = h.idea(guest)
+	for range 2 {
+		h.do(guest, "POST", path+"/messages", `{"text":"hi"}`)
+	}
+	if code, _ := h.do(guest, "POST", path+"/messages", `{"text":"hi"}`); code != 403 {
+		t.Errorf("failures that cost tokens were free: %d", code)
 	}
 
 	h = start(t, broken{first: "Half a"}, 0)

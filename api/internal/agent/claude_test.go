@@ -190,3 +190,27 @@ func TestAfterFallbackDropsWorkFromTheFirstModel(t *testing.T) {
 		t.Errorf("kept the wrong blocks: %+v", got)
 	}
 }
+
+func TestLongChatsAreTrimmed(t *testing.T) {
+	chat := func(n, size int) (out []store.Message) {
+		for i := range n {
+			role := "user"
+			if i%2 == 1 {
+				role = "assistant"
+			}
+			out = append(out, store.Message{Role: role, Content: strings.Repeat("x", size)})
+		}
+		return out
+	}
+	for name, tc := range map[string]struct{ messages, size, want int }{
+		"short chat":       {5, 10, 5},
+		"many messages":    {101, 10, 39}, // 40 would start with a reply
+		"long messages":    {21, 10_000, 5},
+		"one huge message": {1, 200_000, 1},
+	} {
+		got := recent(chat(tc.messages, tc.size))
+		if len(got) != tc.want || got[0].Role != "user" {
+			t.Errorf("%s: kept %d starting with %s, want %d starting with user", name, len(got), got[0].Role, tc.want)
+		}
+	}
+}

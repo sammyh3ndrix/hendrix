@@ -29,18 +29,18 @@ select results_eq($$ select assumptions->>'who' from public.simulation_runs $$, 
 select results_eq('select model from public.ai_turns', $$ values ('model-a'::text) $$,
   'A reads only their own AI turns');
 
-select lives_ok(
+select throws_ok(
   $$ insert into public.messages (idea_id, role, content)
-     values ('10000000-0000-0000-0000-00000000000a', 'user', 'more') $$,
-  'A can add a message to their idea');
+     values ('10000000-0000-0000-0000-00000000000a', 'assistant', 'forged') $$,
+  '42501', null, 'only the API adds messages, even to your own idea');
 select throws_ok(
   $$ insert into public.messages (idea_id, role, content)
      values ('10000000-0000-0000-0000-00000000000b', 'user', 'planted') $$,
   '42501', null, 'A cannot add a message to B''s idea');
 select throws_ok(
   $$ insert into public.simulation_runs (idea_id, assumptions, seed, engine_version, result)
-     values ('10000000-0000-0000-0000-00000000000b', '{}', 1, 't', '{}') $$,
-  '42501', null, 'A cannot add a run to B''s idea');
+     values ('10000000-0000-0000-0000-00000000000a', '{}', 1, 't', '{}') $$,
+  '42501', null, 'only the API adds runs, even to your own idea');
 
 select throws_ok($$ update public.messages set content = 'rewritten' $$, '42501', null, 'messages cannot be edited');
 select throws_ok('delete from public.messages', '42501', null, 'messages cannot be deleted one by one');

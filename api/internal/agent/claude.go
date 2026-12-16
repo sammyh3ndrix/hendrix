@@ -21,7 +21,11 @@ const (
 	maxTokens = 16000
 	// maxSteps bounds one turn: simulate, fix a rejected input or two, then answer.
 	maxSteps = 5
-	toolName = "run_simulation"
+	// Older messages are left out of long chats, so one reply can't cost an unbounded amount.
+	// The current assumptions are always sent, so the model on the canvas is never forgotten.
+	maxHistoryMessages = 40
+	maxHistoryBytes    = 60_000
+	toolName           = "run_simulation"
 )
 
 //go:embed prompt.md
@@ -125,10 +129,11 @@ func (c *Claude) stream(ctx context.Context, params anthropic.BetaMessageNewPara
 // history rebuilds the conversation. The current model rides along with the newest message, so
 // Claude knows what's on the canvas without old tool calls being replayed.
 func history(t Turn) []anthropic.BetaMessageParam {
-	out := make([]anthropic.BetaMessageParam, 0, len(t.Messages))
-	for i, m := range t.Messages {
+	messages := recent(t.Messages)
+	out := make([]anthropic.BetaMessageParam, 0, len(messages))
+	for i, m := range messages {
 		var blocks []anthropic.BetaContentBlockParamUnion
-		if i == len(t.Messages)-1 && t.Current != nil {
+		if i == len(messages)-1 && t.Current != nil {
 			if current, err := json.Marshal(t.Current); err == nil {
 				blocks = append(blocks, anthropic.NewBetaTextBlock(
 					"<current_assumptions>"+string(current)+"</current_assumptions>"))
@@ -142,6 +147,22 @@ func history(t Turn) []anthropic.BetaMessageParam {
 		}
 	}
 	return out
+}
+
+// recent keeps the newest messages that fit the limits, starting with one from the user.
+func recent(all []store.Message) []store.Message {
+	from, size := len(all), 0
+	for from > 0 && len(all)-from < maxHistoryMessages {
+		size += len(all[from-1].Content)
+		if size > maxHistoryBytes && from < len(all) { // the newest message always goes
+			break
+		}
+		from--
+	}
+	for from < len(all)-1 && all[from].Role != "user" {
+		from++
+	}
+	return all[from:]
 }
 
 // afterFallback follows the API's rule for replaying a reply that switched models part-way:

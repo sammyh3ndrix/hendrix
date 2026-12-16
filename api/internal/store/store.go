@@ -1,8 +1,8 @@
 // Package store is the only code that talks to Postgres.
 //
-// Everything done on a user's behalf runs inside asUser, which takes on that user's identity for
-// the transaction, so row-level security applies even if a check here is missing. The connection's
-// own role is used only for ai_turns, which users must not be able to write.
+// Reads, and everything on ideas, run inside asUser, which takes on the user's identity for the
+// transaction, so row-level security applies even if a check here is missing. The connection's own
+// role writes messages, runs and ai_turns, which users must not be able to write themselves.
 package store
 
 import (
@@ -185,44 +185,43 @@ func loadIdea(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Detail, error) {
 	return d, nil
 }
 
+// Users can read their messages and runs but not write them, so the functions below use the
+// connection's own role. Each statement checks the owner itself.
+
 // AddUserMessage saves what the user said and returns the idea including it.
 func (s *Store) AddUserMessage(ctx context.Context, u auth.User, idea uuid.UUID, text string) (Detail, error) {
-	var d Detail
-	err := s.asUser(ctx, u, func(tx pgx.Tx) error {
-		tag, err := tx.Exec(ctx, `update public.ideas set updated_at = now() where id = $1`, idea)
-		if err != nil {
-			return err
-		}
-		if tag.RowsAffected() == 0 {
-			return ErrNotFound
-		}
-		if _, err := tx.Exec(ctx, `insert into public.messages (idea_id, role, content)
-			values ($1, 'user', $2)`, idea, text); err != nil {
-			return err
-		}
-		d, err = loadIdea(ctx, tx, idea)
-		return err
-	})
-	return d, err
+	if err := s.addMessage(ctx, u, idea, "user", text); err != nil {
+		return Detail{}, err
+	}
+	return s.Idea(ctx, u, idea)
 }
 
 // AddReply saves the AI's reply.
 func (s *Store) AddReply(ctx context.Context, u auth.User, idea uuid.UUID, text string) error {
-	return s.asUser(ctx, u, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `insert into public.messages (idea_id, role, content)
-			values ($1, 'assistant', $2)`, idea, text)
-		return err
-	})
+	return s.addMessage(ctx, u, idea, "assistant", text)
+}
+
+func (s *Store) addMessage(ctx context.Context, u auth.User, idea uuid.UUID, role, text string) error {
+	tag, err := s.pool.Exec(ctx, `with owned as (
+			update public.ideas set updated_at = now() where id = $1 and owner_id = $2 returning id)
+		insert into public.messages (idea_id, role, content) select id, $3, $4 from owned`,
+		idea, u.ID, role, text)
+	if err == nil && tag.RowsAffected() == 0 {
+		return ErrNotFound
+	}
+	return err
 }
 
 // AddRun saves a simulation.
 func (s *Store) AddRun(ctx context.Context, u auth.User, idea uuid.UUID, a sim.Assumptions, seed int64, res sim.Result) (Run, error) {
 	r := Run{Assumptions: a, Seed: seed, EngineVersion: sim.Version, Result: res}
-	err := s.asUser(ctx, u, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `insert into public.simulation_runs
-			(idea_id, assumptions, seed, engine_version, result) values ($1, $2, $3, $4, $5)
-			returning id, created_at`, idea, a, seed, sim.Version, res).Scan(&r.ID, &r.CreatedAt)
-	})
+	err := s.pool.QueryRow(ctx, `insert into public.simulation_runs
+		(idea_id, assumptions, seed, engine_version, result)
+		select id, $3, $4, $5, $6 from public.ideas where id = $1 and owner_id = $2
+		returning id, created_at`, idea, u.ID, a, seed, sim.Version, res).Scan(&r.ID, &r.CreatedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return r, ErrNotFound
+	}
 	return r, err
 }
 
@@ -255,7 +254,7 @@ func (s *Store) StartTurn(ctx context.Context, u auth.User, idea uuid.UUID, mode
 	return id, err
 }
 
-// FinishTurn records what the reply cost. Failed turns don't count against the allowance.
+// FinishTurn records what the reply cost. ok is whether the turn counts against the allowance.
 func (s *Store) FinishTurn(ctx context.Context, turn uuid.UUID, ok bool, use Usage) error {
 	status := "done"
 	if !ok {

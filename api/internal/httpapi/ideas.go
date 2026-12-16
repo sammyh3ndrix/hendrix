@@ -167,8 +167,8 @@ func (h *ideas) message(w http.ResponseWriter, r *http.Request, u auth.User) {
 		t.Current = &detail.Run.Assumptions
 	}
 	use, err = h.agent.Reply(ctx, t)
-	// Stopping a reply still uses up a message; only our own failures are free.
-	counts = err == nil || reply.Len() > 0 || r.Context().Err() != nil
+	// A turn is free only if it failed before costing anything. Stopping a reply still counts.
+	counts = err == nil || reply.Len() > 0 || r.Context().Err() != nil || use != (store.Usage{})
 
 	if written := strings.TrimSpace(reply.String()); written != "" {
 		saveCtx, done := context.WithTimeout(context.WithoutCancel(r.Context()), saveTimeout)
