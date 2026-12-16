@@ -1,0 +1,298 @@
+---
+title: "Where Hendrix's numbers come from"
+format:
+  gfm:
+    fig-width: 7
+    fig-dpi: 160
+execute:
+  echo: false
+  warning: false
+---
+
+```{r}
+library(ggplot2)
+library(jsonlite)
+root <- if (file.exists("artifacts")) "." else ".."
+file <- tail(sort(Sys.glob(file.path(root, "artifacts/priors/priors-*.json"))), 1)
+p <- read_json(file, simplifyVector = TRUE)
+benchmarks <- read.csv(file.path(root, "analysis/benchmarks.csv"))
+
+names_of <- c(
+  all = "All businesses", physical_product = "Physical product", local_service = "Local service",
+  remote_service = "Remote service", food_and_beverage = "Food and beverage",
+  retail_store = "Retail store", subscription = "Subscription", marketplace = "Marketplace",
+  software = "Software or app", content_creator = "Content and creator"
+)
+pct <- function(x, digits = 0) {
+  # Adding 0 turns "-0" into "0".
+  paste0(formatC(round(100 * x, digits) + 0, digits = digits, format = "f"), "%")
+}
+money_range <- function(metric, digits = 0) {
+  rows <- Filter(Negate(is.null), lapply(p$business_types, `[[`, metric))
+  knitr::kable(data.frame(
+    names_of[names(rows)],
+    vapply(rows, function(r) pct(r$low, digits), ""),
+    vapply(rows, function(r) pct(r$typical, digits), ""),
+    vapply(rows, function(r) pct(r$high, digits), ""),
+    vapply(rows, function(r) r$sample, "")
+  ), row.names = FALSE, align = "lrrrl",
+  col.names = c("Business type", "Low", "Typical", "High", "Based on"))
+}
+# One measure per chart, so one color. Gray marks the all-businesses reference.
+dot_chart <- function(d, x_label) {
+  d$name <- factor(d$name, levels = d$name[order(d$value)])
+  d$reference <- d$name == "All businesses"
+  ggplot(d, aes(value, name, color = reference)) +
+    geom_linerange(aes(xmin = low, xmax = high), linewidth = 0.7, alpha = 0.45) +
+    geom_point(size = 2.8) +
+    geom_text(aes(x = high, label = pct(value, if (max(d$high) < 0.2) 1 else 0)),
+      hjust = -0.35, size = 3.1, color = "#52514e") +
+    scale_color_manual(values = c(`FALSE` = "#257de0", `TRUE` = "#898781"), guide = "none") +
+    scale_x_continuous(labels = function(v) pct(v),
+      breaks = scales::breaks_width(if (max(d$high) < 0.2) 0.02 else 0.2), limits = c(0, NA),
+      expand = expansion(mult = c(0, 0.12))) +
+    labs(x = x_label, y = NULL) +
+    theme_minimal(base_size = 11) +
+    theme(
+      panel.grid.major.y = element_blank(), panel.grid.minor = element_blank(),
+      panel.grid.major.x = element_line(color = "#e1e0d9", linewidth = 0.3),
+      axis.text = element_text(color = "#52514e"), axis.title = element_text(color = "#52514e"),
+      plot.background = element_rect(fill = "#ffffff", color = NA)
+    )
+}
+```
+
+When someone doesn't know a number, such as how many customers will cancel, Hendrix suggests a range. This page explains where each range comes from and where it falls short. It describes version `r p$version`.
+
+## How to read a range
+
+- **Low:** 1 in 10 cases falls below this.
+- **Typical:** half fall below, half above.
+- **High:** 1 in 10 falls above this.
+
+**Two kinds of range.** Gross margin, sales growth and online conversion show how individual businesses differ. The rest only show how industries or groups differ, because their sources publish averages, not figures for each business. One restaurant differs from the next far more than the average restaurant differs from the average caterer, so on those, real results will land outside the range more than 2 times in 10.
+
+## Will it last?
+
+After five years, `r pct(p$survival$us$all$survived[5])` of new US businesses with employees are still open. The first year is the hardest: `r pct(1 - p$survival$us$all$survived[1])` close.
+
+```{r us-survival}
+#| fig-height: 3.8
+#| fig-cap: "Share of new US businesses still open after five years, by business type"
+us <- p$survival$us
+dot_chart(data.frame(
+  name = names_of[names(us)],
+  value = vapply(us, function(s) s$survived[5], 0),
+  low = vapply(us, function(s) s$worst_year[5], 0),
+  high = vapply(us, function(s) s$best_year[5], 0)
+), "Still open after five years")
+```
+
+Lines run from the worst to the best single year between `r p$survival$us_years[1]` and `r p$survival$us_years[2]`.
+
+```{r}
+knitr::kable(data.frame(
+  names_of[names(us)],
+  t(vapply(us, function(s) pct(s$survived), character(5))),
+  format(vapply(us, function(s) s$firms_started, 0), big.mark = ",")
+), row.names = FALSE, align = "lrrrrrr",
+col.names = c("Business type", paste("Year", 1:5), "Businesses"))
+```
+
+**Method.** The Census Bureau counts how many firms of each age close each year. The chance of surviving to year five is the five yearly chances of staying open, multiplied together (the life-table method).
+
+**Limits.**
+
+- Only firms with at least one employee are counted. One-person businesses aren't, and they likely close more often.
+- Closing isn't always failing. Some owners retire or move on.
+- A firm that is bought leaves the count without being marked as closed.
+- A firm active in two industries is counted in both.
+- The Census Bureau withholds very small counts. We checked the detailed table against the sector table, and yearly closure rates match within one percentage point.
+
+### The long run
+
+The Bureau of Labor Statistics follows US workplaces for up to 30 years. After 10 years, `r pct(p$survival$us_workplaces$survived[10])` are still open, and after 20 years, `r pct(p$survival$us_workplaces$survived[20])`. Its five-year figure, `r pct(p$survival$us_workplaces$survived[5])`, is close to the Census one above, which comes from separate records. It counts workplaces, so a chain's new branch counts as new.
+
+### By country
+
+```{r countries}
+#| fig-height: 6.2
+#| fig-cap: "Share of new businesses still open after five years, by country"
+countries <- p$survival$countries
+country_name <- c(
+  AUT = "Austria", BEL = "Belgium", BGR = "Bulgaria", CHE = "Switzerland", CYP = "Cyprus",
+  CZE = "Czechia", DEU = "Germany", DNK = "Denmark", ESP = "Spain", EST = "Estonia",
+  FIN = "Finland", FRA = "France", GBR = "United Kingdom", GRC = "Greece", HRV = "Croatia",
+  HUN = "Hungary", IRL = "Ireland", ISL = "Iceland", ITA = "Italy", LTU = "Lithuania",
+  LUX = "Luxembourg", LVA = "Latvia", MLT = "Malta", NLD = "Netherlands", NOR = "Norway",
+  PRT = "Portugal", ROU = "Romania", SVK = "Slovakia", SVN = "Slovenia", TUR = "Türkiye"
+)
+stopifnot(names(countries) %in% names(country_name))
+five <- vapply(countries, function(s) s$survived[5], 0)
+dot_chart(
+  data.frame(name = country_name[names(five)], value = five, low = five, high = five),
+  "Still open after five years"
+)
+```
+
+**Method.** Each yearly step follows one group of businesses from one year's figures to the next, using the newest pair available. Figures come from Eurostat first, then the OECD.
+
+**Limits.**
+
+- Don't compare these with the US figures above. Most of these countries also count businesses with no employees.
+- The industry list changed in 2022, so years four and five usually come from the older list. In some countries the figures go back to 2015.
+- We drop any industry where a country reports more than 100% of businesses surviving, which happens when new businesses are undercounted.
+- Other countries have no comparable survival figures yet. Hendrix should say so instead of borrowing another country's number.
+
+## What's left from each sale?
+
+Gross margin is sales minus the cost of what was sold.
+
+```{r}
+money_range("gross_margin")
+```
+
+Net margin is what's left after every expense, **before the owner pays themselves**.
+
+```{r}
+money_range("net_margin")
+```
+
+Share of businesses that made money in the year:
+
+```{r}
+money_range("profitable_share")
+```
+
+Advertising as a share of sales:
+
+```{r}
+money_range("advertising_share", 1)
+```
+
+Rent as a share of sales:
+
+```{r}
+money_range("rent_share", 1)
+```
+
+**Method.** These come from US tax returns of sole proprietors, the closest public match to a side hustle. Each business type groups several IRS industries. The typical value is weighted by how many businesses each industry has. A type with only two or three industries can't show its own spread, so its spread is pulled toward the average of all types.
+
+Gross margin is different. Its typical value comes from the IRS, but its low and high come from how much individual companies differ in their SEC filings (sales of $1 million to $1 billion).
+
+**Limits.**
+
+- The gross margin spread assumes small businesses differ from each other about as much as small public companies do. Food and beverage has only two such companies, so it leans on the average of all types.
+- The typical owner here has been running for a while. First-year results are usually worse.
+- Many service businesses report labor outside the cost of sales, so their gross margin looks higher than it feels.
+- The rent figure averages in businesses that pay none, so anyone renting a space should expect more.
+- These are US figures. Hendrix uses them elsewhere only as a starting point.
+
+## How fast do sales grow?
+
+Yearly change in sales:
+
+```{r}
+money_range("sales_growth")
+```
+
+**Limits.** These are established public companies with $1 million to $1 billion in sales. A new business starts from nothing, so its first years look completely different. Use this for what comes after. It also includes companies that grew by buying others.
+
+## Money tied up
+
+Stock, as a share of yearly sales:
+
+```{r}
+money_range("inventory_share")
+```
+
+Unpaid customer invoices, as a share of yearly sales:
+
+```{r}
+money_range("receivables_share")
+```
+
+**Limits.** These are large public companies. They get better terms from suppliers than a new business does, and they sell to other companies more often.
+
+## Customers
+
+```{r}
+churn <- p$business_types$subscription$monthly_churn
+conversion <- p$business_types$retail_store$online_conversion
+knitr::kable(data.frame(
+  c("Customers who cancel each month", "Online store visits that end in a purchase"),
+  pct(c(churn$low, conversion$low), 1), pct(c(churn$typical, conversion$typical), 1),
+  pct(c(churn$high, conversion$high), 1), c(churn$sample, conversion$sample)
+), align = "lrrrl", col.names = c("", "Low", "Typical", "High", "Based on"))
+```
+
+These come from published benchmarks, entered by hand from the original pages:
+
+```{r}
+knitr::kable(data.frame(
+  ifelse(benchmarks$metric == "monthly_churn", "Monthly churn", "Conversion"),
+  benchmarks$segment, benchmarks$statistic, pct(benchmarks$value, 1), benchmarks$period,
+  sprintf("[%s](%s)", benchmarks$source, benchmarks$url)
+), align = "lllrll", col.names = c("What", "Group", "Figure", "Value", "Period", "Source"))
+```
+
+**Limits.**
+
+- Churn covers software subscriptions only, and its spread is between price groups, not companies. Subscription boxes and memberships may differ.
+- Conversion counts visits (sessions), not people. It covers Shopify stores with at least 90 purchases in 90 days, so a brand-new store is likely lower.
+- We left out two benchmarks we couldn't stand behind. Recurly labels its churn figures as yearly, but at 3% to 5% they look monthly. Userpilot's feature adoption average couldn't be matched to its own report.
+
+## Do loans get repaid?
+
+Of SBA-backed loans to new US businesses, `r pct(p$sba_loans$all$written_off[5], 1)` were written off within five years and `r pct(p$sba_loans$all$written_off[7], 1)` within seven.
+
+```{r loans}
+#| fig-height: 3.8
+#| fig-cap: "Share of SBA loans to new businesses written off within five years, by business type"
+loans <- p$sba_loans
+dot_chart(data.frame(
+  name = names_of[names(loans)],
+  value = vapply(loans, function(s) s$written_off[5], 0),
+  low = vapply(loans, function(s) s$low[5], 0),
+  high = vapply(loans, function(s) s$high[5], 0)
+), "Written off within five years")
+```
+
+Lines are 95% confidence intervals. Subscription rests on only `r format(loans$subscription$loans, big.mark = ",")` loans.
+
+**Method.** `r format(loans$all$loans, big.mark = ",")` loans paid out since 2010 to businesses the SBA lists as new. Many are still open, so a simple share of finished loans would overcount failures: bad loans end sooner. We use competing-risks survival analysis (the Aalen-Johansen estimator), which handles loans that are repaid, written off or still open.
+
+**Limits.**
+
+- These businesses got past a bank. Most new businesses never apply.
+- A written-off loan is recorded well after the business stops paying.
+- During the pandemic, the government made payments on many of these loans, which lowered write-offs.
+- Borrower names and addresses are in the public files. We delete them in the first cleaning step and never use them.
+
+## New businesses by country
+
+Hendrix also holds the World Bank's count of new companies per 1,000 working-age adults for `r length(p$new_businesses)` countries and regions. It counts registered limited companies, so it misses informal and one-person businesses.
+
+## Sources
+
+```{r}
+credit <- c(
+  census_bds = "US Census Bureau, Business Dynamics Statistics 2023",
+  irs_sole_prop = "IRS Statistics of Income, Nonfarm Sole Proprietorship Statistics, tax year 2023",
+  sba = "US Small Business Administration, 7(a) and 504 loan data, as of September 30, 2026",
+  sec = "US Securities and Exchange Commission, Financial Statement Data Sets, first quarter of 2026",
+  bls = "US Bureau of Labor Statistics, Business Employment Dynamics, March 2026",
+  damodaran = "Aswath Damodaran, NYU Stern School of Business",
+  eurostat = "Eurostat, Business demography",
+  oecd = "OECD, Structural and Demographic Business Statistics",
+  world_bank = "World Bank, Entrepreneurship Database (new business density)"
+)
+manifest <- read_json(file.path(root, "artifacts/priors/manifest.json"))
+of <- sub("/.*", "", names(manifest))
+first <- manifest[match(names(credit), of)]
+knitr::kable(data.frame(
+  unname(credit), vapply(first, `[[`, "", "terms"), vapply(first, `[[`, "", "downloaded")
+), row.names = FALSE, col.names = c("Source", "Terms", "Downloaded"))
+```
+
+The exact address and checksum of every file are in `artifacts/priors/manifest.json`. Which industries make up each business type is in `analysis/business_types.csv`.

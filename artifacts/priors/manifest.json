@@ -1,0 +1,121 @@
+{
+  "bls/survival_by_opening_year.txt": {
+    "url": "https://www.bls.gov/bdm/us_age_naics_00_table7.txt",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 63763,
+    "sha256": "ba15ff60d5961cd3aaace94ef12a594b3167a20a355242b00a2fb5fc18bda9d1"
+  },
+  "census_bds/naics4_age.csv": {
+    "url": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_vcn4_fa.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 19115715,
+    "sha256": "3f30d58e36f6adac9fa4d47eb87507056e0555ef9420fa1109b751836e11657f"
+  },
+  "census_bds/sector_age.csv": {
+    "url": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_sec_fa.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 1463735,
+    "sha256": "07f3b6c3e34add284c1e5b900605eb6d45b4c22420cc4670ee0a9e0d94661755"
+  },
+  "damodaran/margins.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/margin.xls",
+    "terms": "Free to use with credit to A. Damodaran",
+    "downloaded": "2026-12-16",
+    "bytes": 78336,
+    "sha256": "25b04fce9740d9a471d50e176bf55aa6b7608cd0621b00072508a20e7c35ed7a"
+  },
+  "damodaran/working_capital.xls": {
+    "url": "https://pages.stern.nyu.edu/~adamodar/pc/datasets/wcdata.xls",
+    "terms": "Free to use with credit to A. Damodaran",
+    "downloaded": "2026-12-16",
+    "bytes": 51200,
+    "sha256": "d73a2bc07111d90996595c74718a0eedb902ffd50dff45395a08b65f39db1288"
+  },
+  "eurostat/survival.csv": {
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/sdmx/2.1/data/BD_SIZE/A.Y1+Y2+Y3+Y4+Y5.TOTAL.ENT_SRVLR_BRTH_PC../?format=SDMX-CSV&startPeriod=2015",
+    "terms": "Eurostat: free reuse with credit (CC BY 4.0)",
+    "downloaded": "2026-12-16",
+    "bytes": 3347185,
+    "sha256": "d7604ac95f959fad24c14ca25000cc2b1b66f389c47b9ae1bd57b1b941ec4819"
+  },
+  "irs_sole_prop/income_statements.xls": {
+    "url": "https://www.irs.gov/pub/irs-soi/23sp02is.xls",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 296448,
+    "sha256": "fcc458d3e759a89ef90d3b6e4c8e512dccfe16f03d44f8aa2246bd2d412f5978"
+  },
+  "irs_sole_prop/industries.xls": {
+    "url": "https://www.irs.gov/pub/irs-soi/23sp01br.xls",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 113152,
+    "sha256": "bac218b2b56737b01a623700b458c872aa6459767a66d2c5d9fc8d03cd8c75ea"
+  },
+  "oecd/survival.csv": {
+    "url": "https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_SDBSBD_ISIC4@DF_BD,1.0/A..ENT.._T.Y1+Y2+Y3+Y4+Y5.ENT_ALL..PT_ENT_B?startPeriod=2015&format=csvfile&dimensionAtObservation=AllDimensions",
+    "terms": "OECD: free reuse with credit (CC BY 4.0)",
+    "downloaded": "2026-12-16",
+    "bytes": 24909926,
+    "sha256": "c383bec702d46048afbded1a0e22a3976f9976daf492754168c78cf7300486ff"
+  },
+  "sba/504_fy1991_fy2009.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_504_FY1991_FY2009_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 53682025,
+    "sha256": "8a1665d2282bc691c3eeb442f89c9ca7657e1fa8622a3efeaf49535dc3a72a08"
+  },
+  "sba/504_fy2010_present.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_504_FY2010_Present_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 60306987,
+    "sha256": "1cceda0eae5398576ccd45773d0f8f77d8ea528e69db0783fcee2e7697ca548e"
+  },
+  "sba/7a_fy1991_fy1999.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_7a_FY1991_FY1999_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 146535485,
+    "sha256": "d28df8e5d78a7aedcfb03693c5d42f0f0a38557470b5c8201cafce326e5c567d"
+  },
+  "sba/7a_fy2000_fy2009.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_7a_FY2000_FY2009_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 318696252,
+    "sha256": "e0122bce7e468fc1c4bb6f0a24100bfa0ead8c6065332a2b28cb01671ba5273e"
+  },
+  "sba/7a_fy2010_fy2019.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_7a_FY2010_FY2019_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 255300948,
+    "sha256": "39aa32b71fb5dbb4bfb178c9b3d597c92bb6903622027c2f8360d13e57d0abb2"
+  },
+  "sba/7a_fy2020_present.csv": {
+    "url": "https://data.sba.gov/sites/default/files/uploaded_resources/FOIA_7a_FY2020_Present_asof_260930.csv",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 188484797,
+    "sha256": "b56194df6da2c22c318fcfc9f8f087152bc54e2be391c4cc70316514c37ef8e6"
+  },
+  "sec/filings.zip": {
+    "url": "https://www.sec.gov/files/dera/data/financial-statement-data-sets/2026q1.zip",
+    "terms": "US government work, public domain",
+    "downloaded": "2026-12-16",
+    "bytes": 85259424,
+    "sha256": "d18c01c615da8f5cd46273b0dacaeee5b1163f4089171da0f84153a5f3c362f6"
+  },
+  "world_bank/new_business_density.json": {
+    "url": "https://api.worldbank.org/v2/country/all/indicator/IC.BUS.NDNS.ZS?format=json&per_page=20000",
+    "terms": "World Bank: CC BY 4.0",
+    "downloaded": "2026-12-16",
+    "bytes": 4462979,
+    "sha256": "c1416fcd917044a8cb68a33ef76004b3274c7d0239475cedd539c6cc5ba68d08"
+  }
+}

@@ -2,9 +2,9 @@
 
 Working notes. These get revised as we decide things, then turned into the final solution document. **Working name: Hendrix** (formerly "Business Idea Simulator").
 
-Last updated: 2026-12-08
+Last updated: 2026-12-16
 
-**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits, thickened in later steps: monthly steps instead of weekly; assumptions drawn independently; numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Next: step 1. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
+**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits, thickened in later steps: monthly steps instead of weekly; assumptions drawn independently; numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Step 1 (data foundation) built: 9 public sources cleaned and checked, 69 ranges, US and 30-country survival curves, SBA loan risk, and the [methodology report](../analysis/methodology.md). Not connected to the engine or Claude yet. Still open in step 1: Kickstarter and Product Hunt (need the owner's own accounts). Next: step 2. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
 
 ---
 
@@ -122,13 +122,21 @@ flowchart LR
     GO --> OBS[Logs, traces, cost]
   end
 ```
+| 2026-12-16 | IRS sole-proprietor statistics added as the main source for margins and costs | Closest public match to a side hustle; SEC and Damodaran only cover large public companies |
+| 2026-12-16 | US survival comes from Census counts by firm age, not establishment age | A chain's new branch isn't a new business |
+| 2026-12-16 | Loan risk uses competing-risks survival analysis, not the share of finished loans written off | Most recent loans are still open, and bad ones end sooner |
+| 2026-12-16 | Every range says what its spread is between (industries, price groups or businesses) | Public averages understate how much individual businesses differ; the engine has to widen those ranges |
+| 2026-12-16 | Gross margin takes its typical value from the IRS and its spread from SEC companies under $1 billion in sales | The IRS covers small businesses but only as averages; the SEC shows individual companies |
+| 2026-12-16 | Recurly churn and Userpilot feature adoption left out | Recurly's figures look mislabeled; Userpilot's couldn't be matched to its own report |
+| 2026-12-16 | SBA borrower names and addresses are deleted in the first cleaning step | Not needed, and personal |
+| 2026-12-16 | `DATA_CONTACT_EMAIL` is sent only to the SEC and the BLS | Both ask automated downloads for one |
 
 ---
 
 ## 4. Who does what
 
 ### Python: data plumbing, model training, model serving
-- **Pull:** downloads every source (section 5) into `data/raw/`, logging source, URL, date, checksum and terms in `data/manifest.csv`.
+- **Pull:** downloads every source (section 5) into `data/raw/`, logging source, URL, date, checksum and terms in `artifacts/priors/manifest.json`.
 - **Clean:** standardizes into Parquet with one shared industry list (NAICS codes) and one shared business-type list. Starting list, kept broad: physical product, local service, remote service, food and beverage, retail store, subscription, marketplace, software/app, content and creator. Each type has its own engine model (revenue and cost drivers) and its own interview questions.
 - **Build training sets:** labels, train/validation/test splits by time.
 - **Train:** fine-tunes the Idea Encoder and trains the success models (section 6 and 7). PyTorch + Hugging Face `transformers`, XGBoost.
@@ -138,8 +146,8 @@ flowchart LR
 
 ### R: statistics, offline only
 - Reads the cleaned Parquet (`arrow`).
-- Fits a distribution for every assumption per business type and industry (`fitdistrplus`): churn, conversion, margins, growth.
-- Builds survival curves by industry from BLS and Census data (`survival`).
+- Fits a distribution for every assumption per business type and industry where public data allows: churn, conversion, margins, costs, sales growth. First-year growth has no good public source yet.
+- Builds survival curves from Census, BLS, Eurostat and OECD data, and loan risk from SBA records (`survival`).
 - Writes `priors.json` and the methodology report (Quarto). The report is also chunked into the knowledge base so the AI can explain *why* a default is what it is.
 
 ### Go: the live backend, agent loop and simulation engine
@@ -168,10 +176,11 @@ Interviews, structures the idea, decides which tools to call, explains results, 
 | Kickstarter (Kaggle 2018 / ICPSR 2009–2023) | Manual download (free account; check ICPSR terms) | Once, then yearly | Idea Encoder fine-tuning, launch success model, similar-launch search |
 | Product Hunt | Official GraphQL API, developer token (non-commercial terms; email before launch) | Monthly | Idea Encoder fine-tuning (digital products), similar-launch search |
 | SBA 7(a) & 504 loans | CSV from data.sba.gov (public domain) | Quarterly | Repayment model for service and local businesses, R |
-| SEC EDGAR | Bulk `companyfacts.zip` / Financial Statement Data Sets | Quarterly | R: margins, cost structure by industry |
+| IRS sole-proprietor statistics | Excel from irs.gov (public domain) | Yearly | R: margins, costs, share of businesses that make money |
+| SEC EDGAR | Financial Statement Data Sets, January to March filings (contact address required) | Yearly | R: how much companies differ in margin, sales growth |
 | Census BDS | API (free key) or CSV | Yearly | R: openings and closings by age and industry |
-| BLS Business Employment Dynamics | Flat files | Yearly | R: survival curves |
-| Damodaran (NYU) | Excel | Yearly (January) | R: margins by industry |
+| BLS Business Employment Dynamics | Text table from bls.gov (contact address required) | Yearly | R: survival up to 20 years, cross-check on Census |
+| Damodaran (NYU) | Excel | Yearly (January) | R: stock and unpaid invoices by industry |
 | Baremetrics Open Benchmarks, ChartMogul report | Key numbers entered by hand into a CSV | Yearly | R: churn and growth for subscriptions |
 | E-commerce conversion benchmarks (Shopify, Littledata) | Hand-entered CSV | Yearly | R: conversion ranges |
 | Open startups (Baremetrics, TrustMRR) | Only with permitted access | Optional | R: real revenue curves |
@@ -511,9 +520,9 @@ The platform has five kinds of "number machines." Only some of them are machine 
 ## 9. Workflows
 
 ### 9.1 Data refresh (Python → R)
-1. `python ml/ingest/<source>.py` → `data/raw/<source>/<date>/`, appended to the manifest.
-2. `python ml/clean/<source>.py` → `data/processed/<source>.parquet`.
-3. `Rscript analysis/build_priors.R` → `artifacts/priors/priors-<date>.json` + methodology report.
+1. `task data:ingest` → `data/raw/<source>/`, recorded in the manifest. One source: `task data:ingest -- sba`.
+2. `task data:clean` → `data/processed/<table>.parquet`. Stops if a file isn't the one in the manifest or a check fails.
+3. `task data:priors VERSION=2026-12` (R in Docker) → `artifacts/priors/priors-<date>.json` + methodology report.
 4. `python ml/index/knowledge.py` → chunks and embeds the report into pgvector.
 5. Review the report; promote the priors file to the API config.
 6. Scheduled quarterly with GitHub Actions once stable.
@@ -564,17 +573,20 @@ All three, each where it fits.
   "business_types": {
     "subscription": {
       "monthly_churn": {
-        "id": "P12",
-        "low": 0.02, "typical": 0.05, "high": 0.10,
-        "p95": 0.14,
-        "distribution": "beta",
-        "source": "Baremetrics Open Benchmarks; ChartMogul 2023",
-        "note": "Small B2C subscriptions; B2B is lower"
+        "id": "P47",
+        "low": 0.034, "typical": 0.059, "high": 0.101,
+        "p95": 0.116,
+        "distribution": "logit-normal",
+        "spread": "between price groups",
+        "sample": "8 group figures",
+        "source": "Baremetrics Open Benchmarks (2026) and ChartMogul (2022)",
+        "note": "Share of customers who cancel each month. Software subscriptions only…"
       }
     }
   }
 }
 ```
+The same file holds `survival` (US by business type, 30 countries), `sba_loans`, `new_businesses` by country, and `inputs` (the checksum of every source file). IDs hold within one version.
 
 **ML service `POST /analyze` (Go → Python)**
 ```json
@@ -632,7 +644,8 @@ business-idea-simulator/
 │       ├── store/       Postgres
 │       └── telemetry/   logs, traces, cost
 ├── ml/              Python
-│   ├── ingest/  clean/  train/  export/  index/
+│   ├── pipeline/    hendrix_data: download, clean, check
+│   ├── train/  export/  index/   (step 3 on)
 │   └── service/     FastAPI + ONNX Runtime
 ├── analysis/        R: priors, survival, methodology report
 ├── evals/           eval set, simulated-user scripts, graders
