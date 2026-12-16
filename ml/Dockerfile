@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM python:3.13-slim AS build
+FROM python:3.15-slim AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 RUN python -m venv /venv
 COPY pyproject.toml /src/
@@ -7,7 +7,7 @@ COPY service /src/service
 RUN /venv/bin/pip install --no-cache-dir /src
 
 # Runtime: patched OS packages, the venv, and no pip/setuptools (nothing installs at runtime).
-FROM python:3.13-slim
+FROM python:3.15-slim
 ARG VERSION=dev
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HENDRIX_VERSION=$VERSION PATH=/venv/bin:$PATH
 RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
