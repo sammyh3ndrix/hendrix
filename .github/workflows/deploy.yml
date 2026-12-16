@@ -29,7 +29,10 @@ jobs:
     # Off until AWS exists: set the repository variable DEPLOY_ENABLED to "true" (infra/README.md).
     if: >-
       vars.DEPLOY_ENABLED == 'true' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
     environment: ${{ inputs.stack || 'staging' }}
     env:

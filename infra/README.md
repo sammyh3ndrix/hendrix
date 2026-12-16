@@ -41,6 +41,13 @@ The reasoning is in section 24.14 of [`../docs/solution-notes.md`](../docs/solut
    Then set the repository variable `DEPLOY_ENABLED` to `true`. Deploys are skipped until you do.
 8. **Connect the domain (once you have one).** Set `domain_name` in `terraform.tfvars` and apply again. Point the registrar at `terraform output name_servers`. Then request SES production access, because SES starts in a sandbox that can only email verified addresses.
 
+## Fix before the first `terraform apply`
+
+Staging and production share one server and one IAM role, so they aren't isolated from each other yet:
+
+- **Deploy role:** the staging GitHub environment can run any command on the server, including against production. Split it into one role per environment, limited to a custom SSM document that only runs `deploy.sh`. Restrict both GitHub environments to the `main` branch.
+- **Server role:** containers can reach the instance's role (`http_put_response_hop_limit = 2`), so a compromised staging container could read production secrets. Set the hop limit to 1 and give each stack its own narrowly scoped credentials, or put staging on its own instance.
+
 ## Getting a shell on the server
 
 There's no SSH. Use Session Manager:
