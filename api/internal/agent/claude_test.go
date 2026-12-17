@@ -8,8 +8,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/anthropics/anthropic-sdk-go/v2"
 	"github.com/anthropics/anthropic-sdk-go/v2/option"
@@ -39,7 +42,13 @@ func event(name string, data map[string]any) string {
 	return fmt.Sprintf("event: %s\ndata: %s\n\n", name, b)
 }
 
-// reply scripts one streamed message. Blocks are either text or a tool input.
+// call is a tool call in a scripted reply.
+type call struct {
+	name  string
+	input any
+}
+
+// reply scripts one streamed message. Blocks are text or tool calls.
 func reply(stop string, blocks ...any) string {
 	var s strings.Builder
 	s.WriteString(event("message_start", map[string]any{"message": map[string]any{
@@ -51,8 +60,9 @@ func reply(stop string, blocks ...any) string {
 		if text, ok := b.(string); ok {
 			delta = map[string]any{"type": "text_delta", "text": text}
 		} else {
-			input, _ := json.Marshal(b)
-			block = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d", i), "name": toolName, "input": map[string]any{}}
+			c := b.(call)
+			input, _ := json.Marshal(c.input)
+			block = map[string]any{"type": "tool_use", "id": fmt.Sprintf("toolu_%d", i), "name": c.name, "input": map[string]any{}}
 			delta = map[string]any{"type": "input_json_delta", "partial_json": string(input)}
 		}
 		s.WriteString(event("content_block_start", map[string]any{"index": i, "content_block": block}))
@@ -67,30 +77,47 @@ func reply(stop string, blocks ...any) string {
 }
 
 type outcome struct {
-	text string
-	runs []sim.Assumptions
-	use  store.Usage
-	err  error
+	text  string
+	runs  []sim.Model
+	shown []string
+	use   store.Usage
+	err   error
 }
 
-func play(t *testing.T, f *fakeClaude, current *sim.Assumptions) outcome {
+func play(t *testing.T, f *fakeClaude, current *sim.Model) outcome {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	defer srv.Close()
 	var o outcome
-	c := NewClaude("test", option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
+	c := NewClaude("test", fixedRates{}, option.WithBaseURL(srv.URL), option.WithMaxRetries(0))
 	o.use, o.err = c.Reply(context.Background(), Turn{
 		Messages: []store.Message{{Role: "user", Content: "phone cases"}},
 		Current:  current,
+		Seed:     1,
 		Text:     func(s string) { o.text += s },
 		Status:   func(string) {},
-		Simulate: func(_ context.Context, a sim.Assumptions) (sim.Result, error) {
-			o.runs = append(o.runs, a)
-			return sim.Run(a, 1)
+		Show:     func(kind string, _ any) { o.shown = append(o.shown, kind) },
+		Simulate: func(_ context.Context, m sim.Model) (sim.Result, error) {
+			o.runs = append(o.runs, m)
+			return sim.Run(m, 1)
 		},
 	})
 	return o
 }
+
+// fixedRates says one euro is 1.10 dollars.
+type fixedRates struct{}
+
+func (fixedRates) Convert(_ context.Context, from, to string) (float64, string, error) {
+	if from == "EUR" && to == "USD" {
+		return 1.1, "2026-12-16", nil
+	}
+	return 0, "", errors.New("no rate")
+}
+
+var demo = DemoModel(time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC))
+
+func simulate(m sim.Model) call { return call{simulateTool, m} }
 
 func toolResult(t *testing.T, req map[string]any) (text string, isError bool) {
 	t.Helper()
@@ -116,20 +143,20 @@ func toolResult(t *testing.T, req map[string]any) (text string, isError bool) {
 
 func TestSimulatesThenExplains(t *testing.T) {
 	f := &fakeClaude{replies: []string{
-		reply("tool_use", "Let me model that.", DemoAssumptions),
+		reply("tool_use", "Let me model that.", simulate(demo)),
 		reply("end_turn", "It could work."),
 	}}
-	o := play(t, f, &DemoAssumptions)
+	o := play(t, f, &demo)
 	if o.err != nil {
 		t.Fatal(o.err)
 	}
-	if len(o.runs) != 1 || o.runs[0] != DemoAssumptions {
+	if len(o.runs) != 1 || !reflect.DeepEqual(o.runs[0].Blocks, demo.Blocks) || o.runs[0].Priors == "" {
 		t.Fatalf("engine got %+v", o.runs)
 	}
 	if o.text != "Let me model that.\n\nIt could work." {
 		t.Errorf("text = %q", o.text)
 	}
-	if text, isErr := toolResult(t, f.requests[1]); isErr || !strings.Contains(text, "odds_of_earning_the_money_back") {
+	if text, isErr := toolResult(t, f.requests[1]); isErr || !strings.Contains(text, "odds_of_earning_the_money_back") || !strings.Contains(text, "what_matters_most") {
 		t.Errorf("tool result = %q (error %v)", text, isErr)
 	}
 	if o.use.InputTokens != 200 || o.use.OutputTokens != 40 {
@@ -142,13 +169,18 @@ func TestSimulatesThenExplains(t *testing.T) {
 	if b, _ := json.Marshal(first["messages"]); !strings.Contains(string(b), "current_assumptions") {
 		t.Error("Claude wasn't told what's on the canvas")
 	}
+	if tools, _ := first["tools"].([]any); len(tools) != 5 {
+		t.Errorf("sent %d tools, want 5", len(tools))
+	}
 }
 
 func TestBadInputGoesBackToClaude(t *testing.T) {
-	bad := DemoAssumptions
-	bad.MonthlyChurn = sim.Range{Low: 5, Likely: 6, High: 12} // percent instead of a share
+	bad := DemoModel(time.Now())
+	bad.Blocks = slices.Clone(bad.Blocks)
+	bad.Blocks[0].Values = slices.Clone(bad.Blocks[0].Values)
+	bad.Blocks[0].Values[2].Range = sim.Range{Low: 5, Likely: 6, High: 12} // percent instead of a share
 	f := &fakeClaude{replies: []string{
-		reply("tool_use", bad), reply("tool_use", DemoAssumptions), reply("end_turn", "Done."),
+		reply("tool_use", simulate(bad)), reply("tool_use", simulate(demo)), reply("end_turn", "Done."),
 	}}
 	o := play(t, f, nil)
 	if o.err != nil {
@@ -162,25 +194,134 @@ func TestBadInputGoesBackToClaude(t *testing.T) {
 	}
 }
 
+// A cited benchmark always carries the benchmark's own numbers, whatever Claude sent.
+func TestBenchmarksComeFromTheServer(t *testing.T) {
+	m := demo
+	m.Blocks = slices.Clone(m.Blocks)
+	m.Blocks[0].Values = slices.Clone(m.Blocks[0].Values)
+	m.Blocks[0].Values[2] = sim.Value{Name: "monthly_churn", Range: sim.Range{Low: 0.001, Likely: 0.002, High: 0.003}, Source: "P47"}
+	o := play(t, &fakeClaude{replies: []string{
+		reply("tool_use", call{lookUpTool, map[string]string{"business_type": "subscription", "country": ""}}, simulate(m)),
+		reply("end_turn", "Done."),
+	}}, nil)
+	if o.err != nil || len(o.runs) != 1 {
+		t.Fatalf("%v, %d runs", o.err, len(o.runs))
+	}
+	churn := o.runs[0].Blocks[0].Values[2]
+	if churn.Low < 0.01 || churn.Fit != sim.Tenths {
+		t.Errorf("churn = %+v, want the benchmark", churn)
+	}
+
+	m.Blocks[0].Values[2].Source = "P1" // a gross margin, not churn
+	f := &fakeClaude{replies: []string{reply("tool_use", simulate(m)), reply("end_turn", "Done.")}}
+	if o := play(t, f, nil); len(o.runs) != 0 {
+		t.Error("a mismatched source was accepted")
+	}
+	if text, isErr := toolResult(t, f.requests[1]); !isErr || !strings.Contains(text, `"P1"`) {
+		t.Errorf("result = %q", text)
+	}
+}
+
+func TestPrepare(t *testing.T) {
+	today := time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC)
+	m := demo
+	m.Start = ""
+	m.Blocks = slices.Clone(m.Blocks)
+	m.Blocks[1].Currency = "EUR"
+	m.Blocks[1].Season = []float64{}
+	if err := prepare(context.Background(), &m, nil, fixedRates{}, today); err != nil {
+		t.Fatal(err)
+	}
+	if m.Start != "2027-01-01" || m.Rates["EUR"] != 1.1 || m.RatesDate != "2026-12-16" || m.Blocks[1].Season != nil {
+		t.Errorf("prepared = %+v", m)
+	}
+	// The next version keeps the opening day, the rates and the evidence.
+	before := m
+	before.Rates = map[string]float64{"EUR": 1.05}
+	before.Evidence = []sim.Evidence{{Target: "members.price", Source: "sales", Count: 3, Average: 18}, {Target: "gone.price", Source: "sales"}}
+	next := demo
+	next.Start = ""
+	next.Blocks = slices.Clone(m.Blocks)
+	if err := prepare(context.Background(), &next, &before, fixedRates{}, today.AddDate(0, 3, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if next.Start != "2027-01-01" || next.Rates["EUR"] != 1.05 || len(next.Evidence) != 1 {
+		t.Errorf("next = %+v", next)
+	}
+	m = demo
+	m.Blocks = slices.Clone(m.Blocks)
+	m.Blocks[1].Currency = "NGN"
+	if err := prepare(context.Background(), &m, nil, fixedRates{}, today); err == nil || !strings.Contains(err.Error(), "NGN") {
+		t.Errorf("naira: %v", err)
+	}
+}
+
+func TestEvidenceStressAndGoals(t *testing.T) {
+	f := &fakeClaude{replies: []string{
+		reply("tool_use", call{evidenceTool, map[string]any{"target": "members.new_customers_per_month", "source": "sales", "count": 9,
+			"trials": 0, "months": 1, "average": 0, "sd": 0, "from": "", "to": "", "note": "first month"}}),
+		reply("tool_use", call{stressTool, map[string]any{}}),
+		reply("tool_use", call{goalTool, map[string]any{"metric": "paid_back", "target": 0, "by_month": 18, "odds": 0.5,
+			"vary": []string{"members.price", "members.new_customers_per_month"}}}),
+		reply("end_turn", "Done."),
+	}}
+	o := play(t, f, &demo)
+	if o.err != nil {
+		t.Fatal(o.err)
+	}
+	if len(o.runs) != 1 || len(o.runs[0].Evidence) != 1 {
+		t.Fatalf("runs = %+v", o.runs)
+	}
+	if text, _ := toolResult(t, f.requests[1]); !strings.Contains(text, "changed_by_evidence") {
+		t.Errorf("evidence result = %s", text)
+	}
+	if text, _ := toolResult(t, f.requests[2]); !strings.Contains(text, "Demand is 30% lower") {
+		t.Errorf("stress result = %s", text)
+	}
+	if text, _ := toolResult(t, f.requests[3]); strings.Count(text, `"number"`) != 2 {
+		t.Errorf("goal result = %s", text)
+	}
+	if !reflect.DeepEqual(o.shown, []string{"stress", "goal"}) {
+		t.Errorf("shown = %v", o.shown)
+	}
+
+	// Without a model there's nothing to test.
+	f = &fakeClaude{replies: []string{reply("tool_use", call{stressTool, map[string]any{}}), reply("end_turn", "OK.")}}
+	play(t, f, nil)
+	if _, isErr := toolResult(t, f.requests[1]); !isErr {
+		t.Error("a stress test ran without a model")
+	}
+}
+
 func TestStopsOnRefusalCutOffAndEndlessTools(t *testing.T) {
 	if o := play(t, &fakeClaude{replies: []string{reply("refusal")}}, nil); !errors.Is(o.err, ErrDeclined) {
 		t.Errorf("refusal gave %v", o.err)
 	}
-	if o := play(t, &fakeClaude{replies: []string{reply("max_tokens", DemoAssumptions)}}, nil); o.err == nil || len(o.runs) != 0 {
+	if o := play(t, &fakeClaude{replies: []string{reply("max_tokens", simulate(demo))}}, nil); o.err == nil || len(o.runs) != 0 {
 		t.Error("a cut-off tool call must not run")
 	}
 	loop := make([]string, maxSteps)
 	for i := range loop {
-		loop[i] = reply("tool_use", DemoAssumptions)
+		loop[i] = reply("tool_use", simulate(demo))
 	}
 	if o := play(t, &fakeClaude{replies: loop}, nil); o.err == nil {
 		t.Error("endless tool calls should end in an error")
 	}
 }
 
+// The tool description is written from the engine's list of blocks.
+func TestToolsDescribeEveryBlock(t *testing.T) {
+	d := modelDescription()
+	for _, k := range sim.Kinds {
+		if !strings.Contains(d, "- "+k.Name+" (") {
+			t.Errorf("%s isn't described", k.Name)
+		}
+	}
+}
+
 func TestAfterFallbackDropsWorkFromTheFirstModel(t *testing.T) {
 	tool := func(id string) anthropic.BetaContentBlockParamUnion {
-		return anthropic.BetaContentBlockParamUnion{OfToolUse: &anthropic.BetaToolUseBlockParam{ID: id, Name: toolName}}
+		return anthropic.BetaContentBlockParamUnion{OfToolUse: &anthropic.BetaToolUseBlockParam{ID: id, Name: simulateTool}}
 	}
 	got := afterFallback([]anthropic.BetaContentBlockParamUnion{
 		{OfThinking: &anthropic.BetaThinkingBlockParam{}}, anthropic.NewBetaTextBlock("partial"), tool("old"),

@@ -2,29 +2,71 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type Range = { low: number; likely: number; high: number };
 
-export type Assumptions = {
+export type Value = Range & { name: string; source?: string; fit?: string };
+export type Block = { id: string; kind: string; label: string; values: Value[]; season?: number[]; currency?: string };
+export type Evidence = { target: string; source: string; count: number; note?: string };
+
+export type Model = {
+  business_type?: string;
+  country?: string;
   currency: string;
+  start: string;
   months: number;
-  price: Range;
-  new_customers_per_month: Range;
-  monthly_churn: Range;
-  variable_cost_per_customer: Range;
-  fixed_costs_per_month: Range;
-  startup_cost: Range;
+  blocks: Block[];
+  evidence?: Evidence[];
+  priors?: string;
 };
 
-/** Amounts are in cents. Index 0 of `cash` is the day you open. */
-export type Result = {
-  months: number;
-  runs: number;
-  cash: { p10: number; p50: number; p90: number }[];
+/** Money is in cents: hundredths of the currency. */
+export type Band = { p10: number; p50: number; p90: number };
+export type Spread = Band;
+
+export type Summary = {
   payback_odds: number;
   payback_month: number | null;
   cash_needed_typical: number;
   cash_needed_bad_case: number;
+  cash_end: Band;
 };
 
-export type Run = { id: string; assumptions: Assumptions; result: Result };
+export type Driver = { target: string; low: number; high: number; cash_low: number; cash_high: number };
+export type Update = { target: string; before: Range; after: Range };
+
+/** Index 0 of `cash` is the day you open. */
+export type Result = Summary & {
+  months: number;
+  runs: number;
+  cash: Band[];
+  cash_weeks: Band[];
+  sales: Band[];
+  profit: Band[];
+  paid_back_by: number[];
+  ran_out?: { odds: number; month: number | null };
+  time?: { per_week: Spread; busiest_week: Spread; hourly_pay: Band | null; over_odds?: number };
+  npv?: Band;
+  streams: { id: string; units: Spread }[];
+  drivers: Driver[];
+  updates?: Update[];
+};
+
+export type Run = { id: string; assumptions: Model; result: Result };
+
+export type Stress = Summary & { name: string; label: string };
+export type Answer = {
+  goal: { metric: string; target: number; by_month: number; odds: number; vary: string };
+  now: number;
+  odds_now: number;
+  need: number | null;
+  best_odds?: number;
+  best_at?: number;
+};
+export type Insight =
+  | { kind: "stress"; data: { normal: Summary; shocks: Stress[] } }
+  | { kind: "goal"; data: Answer[] };
+
+export type Field = { name: string; min: number; max: number; money: boolean; help: string };
+export type Kind = { name: string; role: string; help: string; fields: Field[] };
+
 export type Message = { id: string; role: "user" | "assistant"; content: string };
 export type Idea = { id: string; title: string; updated_at: string };
 export type IdeaDetail = Idea & { messages: Message[]; run: Run | null };
@@ -119,10 +161,26 @@ export async function isDemo(): Promise<boolean> {
   return (await res.json()).ai === "demo";
 }
 
+let kinds: Promise<Kind[]> | undefined;
+
+/** The engine's building blocks, for labelling numbers. Fetched once. */
+export function engineKinds(): Promise<Kind[]> {
+  kinds ??= connect()
+    .then(({ apiUrl }) => fetch(`${apiUrl}/api/v1/engine`))
+    .then((res) => res.json())
+    .then((body) => body.kinds as Kind[])
+    .catch((error) => {
+      kinds = undefined;
+      throw error;
+    });
+  return kinds;
+}
+
 export type TurnHandlers = {
   onText: (text: string) => void;
   onStatus: (label: string) => void;
   onRun: (run: Run) => void;
+  onInsight: (insight: Insight) => void;
 };
 
 /** Sends a message and reports the reply as it streams in. Resolves once the reply is saved. */
@@ -142,6 +200,7 @@ export async function sendMessage(id: string, text: string, on: TurnHandlers, si
       if (name === "text.delta") on.onText(data.text);
       else if (name === "tool.status") on.onStatus(data.label);
       else if (name === "canvas.patch") on.onRun(data.run);
+      else if (name === "canvas.insight") on.onInsight(data);
       else if (name === "turn.done") return;
       else if (name === "error") throw new ApiError(data.error, data.code);
     }

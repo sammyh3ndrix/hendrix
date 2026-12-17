@@ -21,6 +21,7 @@ import (
 	"github.com/sammyh3ndrix/hendrix/api/internal/agent"
 	"github.com/sammyh3ndrix/hendrix/api/internal/auth"
 	"github.com/sammyh3ndrix/hendrix/api/internal/config"
+	"github.com/sammyh3ndrix/hendrix/api/internal/sim"
 	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
 
@@ -138,7 +139,7 @@ func TestMessageStreamsAndSaves(t *testing.T) {
 	if len(d.Messages) != 2 || d.Messages[0].Role != "user" || d.Messages[1].Role != "assistant" {
 		t.Fatalf("saved messages = %+v", d.Messages)
 	}
-	if d.Run == nil || len(d.Run.Result.Cash) != 25 || d.Run.Assumptions != agent.DemoAssumptions {
+	if d.Run == nil || len(d.Run.Result.Cash) != 25 || d.Run.Assumptions.Blocks[0].ID != "members" || d.Run.EngineVersion != sim.Version {
 		t.Fatalf("saved run = %+v", d.Run)
 	}
 

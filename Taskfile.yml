@@ -76,6 +76,8 @@ tasks:
       - docker build -q -t hendrix-analysis analysis
       - docker run --rm -v "{{.ROOT_DIR}}:/work" hendrix-analysis Rscript analysis/build_priors.R {{.VERSION}}
       - docker run --rm -v "{{.ROOT_DIR}}:/work" hendrix-analysis quarto render analysis/methodology.qmd
+      # The API embeds its own copy, and a test fails if the two differ.
+      - cp artifacts/priors/priors-{{.VERSION}}.json api/internal/priors/priors.json
 
   infra:plan:
     dir: infra

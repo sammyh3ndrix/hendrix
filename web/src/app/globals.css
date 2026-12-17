@@ -33,6 +33,7 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-series: var(--series);
+  --color-axis: var(--axis);
   --color-critical: var(--critical);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
