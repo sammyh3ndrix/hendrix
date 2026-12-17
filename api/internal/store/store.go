@@ -46,12 +46,12 @@ type Message struct {
 
 // Run is a saved simulation with everything needed to reproduce it.
 type Run struct {
-	ID            uuid.UUID       `json:"id"`
-	Assumptions   sim.Assumptions `json:"assumptions"`
-	Seed          int64           `json:"seed"`
-	EngineVersion string          `json:"engine_version"`
-	Result        sim.Result      `json:"result"`
-	CreatedAt     time.Time       `json:"created_at"`
+	ID            uuid.UUID  `json:"id"`
+	Assumptions   sim.Model  `json:"assumptions"`
+	Seed          int64      `json:"seed"`
+	EngineVersion string     `json:"engine_version"`
+	Result        sim.Result `json:"result"`
+	CreatedAt     time.Time  `json:"created_at"`
 }
 
 // Detail is an idea with its chat and latest run.
@@ -172,8 +172,11 @@ func loadIdea(ctx context.Context, tx pgx.Tx, id uuid.UUID) (Detail, error) {
 		return d, err
 	}
 	var r Run
+	// Runs from the walking skeleton have a different shape. Nothing was deployed with them, so
+	// those ideas just show no model until the next reply.
 	err = tx.QueryRow(ctx, `select id, assumptions, seed, engine_version, result, created_at
-		from public.simulation_runs where idea_id = $1 order by seq desc limit 1`, id).
+		from public.simulation_runs where idea_id = $1 and engine_version <> 'skeleton-1'
+		order by seq desc limit 1`, id).
 		Scan(&r.ID, &r.Assumptions, &r.Seed, &r.EngineVersion, &r.Result, &r.CreatedAt)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -213,7 +216,7 @@ func (s *Store) addMessage(ctx context.Context, u auth.User, idea uuid.UUID, rol
 }
 
 // AddRun saves a simulation.
-func (s *Store) AddRun(ctx context.Context, u auth.User, idea uuid.UUID, a sim.Assumptions, seed int64, res sim.Result) (Run, error) {
+func (s *Store) AddRun(ctx context.Context, u auth.User, idea uuid.UUID, a sim.Model, seed int64, res sim.Result) (Run, error) {
 	r := Run{Assumptions: a, Seed: seed, EngineVersion: sim.Version, Result: res}
 	err := s.pool.QueryRow(ctx, `insert into public.simulation_runs
 		(idea_id, assumptions, seed, engine_version, result)

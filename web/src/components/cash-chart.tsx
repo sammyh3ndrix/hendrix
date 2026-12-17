@@ -13,11 +13,11 @@ import {
   YAxis,
 } from "recharts";
 import type { Result } from "@/lib/api";
-import { money } from "@/lib/format";
+import { money, monthLabel } from "@/lib/format";
 
 type Point = { month: number; low: number; typical: number; high: number; range: [number, number] };
 
-export function CashChart({ result, currency }: { result: Result; currency: string }) {
+export function CashChart({ result, currency, start }: { result: Result; currency: string; start: string }) {
   const data: Point[] = result.cash.map((c, month) => ({
     month,
     low: c.p10,
@@ -72,7 +72,7 @@ export function CashChart({ result, currency }: { result: Result; currency: stri
               cursor={{ stroke: "var(--axis)" }}
               content={({ active, payload }) => {
                 const point = payload?.[0]?.payload as Point | undefined;
-                return active && point ? <Readout point={point} currency={currency} /> : null;
+                return active && point ? <Readout point={point} currency={currency} start={start} /> : null;
               }}
             />
             <Area dataKey="range" stroke="none" fill="var(--series)" fillOpacity={0.18} activeDot={false} />
@@ -117,7 +117,7 @@ export function CashChart({ result, currency }: { result: Result; currency: stri
             <tbody className="divide-y divide-line">
               {data.map((d) => (
                 <tr key={d.month}>
-                  <th scope="row" className="py-1 text-left font-normal">{d.month || "Opening"}</th>
+                  <th scope="row" className="py-1 text-left font-normal">{d.month ? `${d.month} (${monthLabel(start, d.month)})` : "Opening"}</th>
                   <td className="py-1 text-right">{money(d.low, currency)}</td>
                   <td className="py-1 text-right">{money(d.typical, currency)}</td>
                   <td className="py-1 text-right">{money(d.high, currency)}</td>
@@ -131,7 +131,7 @@ export function CashChart({ result, currency }: { result: Result; currency: stri
   );
 }
 
-function Readout({ point, currency }: { point: Point; currency: string }) {
+function Readout({ point, currency, start }: { point: Point; currency: string; start: string }) {
   const rows = [
     ["Good case (1 in 10)", point.high],
     ["Typical", point.typical],
@@ -139,7 +139,7 @@ function Readout({ point, currency }: { point: Point; currency: string }) {
   ] as const;
   return (
     <div className="rounded-md border border-line bg-surface px-3 py-2 text-sm shadow-sm">
-      <p className="text-muted">{point.month ? `Month ${point.month}` : "Opening day"}</p>
+      <p className="text-muted">{point.month ? `Month ${point.month}, ${monthLabel(start, point.month)}` : "Opening day"}</p>
       {rows.map(([label, value]) => (
         <p key={label} className="flex justify-between gap-6">
           <span className="text-muted">{label}</span>

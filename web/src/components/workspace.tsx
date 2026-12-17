@@ -10,6 +10,7 @@ import {
   messageFor,
   sendMessage,
   takeFirstMessage,
+  type Insight,
   type Message,
   type Run,
 } from "@/lib/api";
@@ -25,6 +26,8 @@ function Workspace({ id }: { id: string }) {
   const [title, setTitle] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [run, setRun] = useState<Run | null>(null);
+  // Stress tests and goals belong to the model they were worked out from.
+  const [insights, setInsights] = useState<Insight[]>([]);
   const [demo, setDemo] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
@@ -59,7 +62,11 @@ function Workspace({ id }: { id: string }) {
               started = true;
               setStatus(label);
             },
-            onRun: setRun,
+            onRun: (next) => {
+              setRun(next);
+              setInsights([]);
+            },
+            onInsight: (insight) => setInsights((shown) => [...shown.filter((s) => s.kind !== insight.kind), insight]),
           },
           controller.signal,
         );
@@ -148,7 +155,7 @@ function Workspace({ id }: { id: string }) {
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
         <main className={`min-h-0 overflow-y-auto lg:block ${tab === "model" ? "" : "hidden"}`}>
-          <Canvas run={run} loading={!loaded && !status} />
+          <Canvas run={run} insights={insights} loading={!loaded && !status} />
         </main>
         <aside
           aria-label="Chat"

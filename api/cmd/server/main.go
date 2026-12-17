@@ -14,6 +14,7 @@ import (
 	"github.com/sammyh3ndrix/hendrix/api/internal/agent"
 	"github.com/sammyh3ndrix/hendrix/api/internal/auth"
 	"github.com/sammyh3ndrix/hendrix/api/internal/config"
+	"github.com/sammyh3ndrix/hendrix/api/internal/fx"
 	"github.com/sammyh3ndrix/hendrix/api/internal/httpapi"
 	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
@@ -48,7 +49,7 @@ func run(log *slog.Logger) error {
 	if cfg.Demo() {
 		log.Warn("ANTHROPIC_API_KEY is not set: running in demo mode with sample numbers")
 	} else {
-		ai = agent.NewClaude(cfg.AnthropicAPIKey)
+		ai = agent.NewClaude(cfg.AnthropicAPIKey, fx.New(fx.DailyURL))
 	}
 
 	srv := &http.Server{

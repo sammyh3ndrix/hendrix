@@ -85,7 +85,8 @@ func (h *ideas) get(w http.ResponseWriter, r *http.Request, u auth.User) {
 // message saves what the user said, then streams the reply as server-sent events:
 //
 //	tool.status   {"label": "..."}   what is happening right now
-//	canvas.patch  {"run": {...}}     a new simulation for the canvas
+//	canvas.patch    {"run": {...}}          a new simulation for the canvas
+//	canvas.insight  {"kind", "data"}        a stress test or goal, worked out from the latest run
 //	text.delta    {"text": "..."}    the next piece of the reply
 //	turn.done     {}                 finished and saved
 //	error         {"error", "code"}  stopped early; whatever was written is saved
@@ -153,7 +154,9 @@ func (h *ideas) message(w http.ResponseWriter, r *http.Request, u auth.User) {
 			send("text.delta", map[string]string{"text": s})
 		},
 		Status: func(s string) { send("tool.status", map[string]string{"label": s}) },
-		Simulate: func(ctx context.Context, a sim.Assumptions) (sim.Result, error) {
+		Seed:   uint64(seed), // #nosec G115 -- Int64 is never negative
+		Show:   func(kind string, data any) { send("canvas.insight", map[string]any{"kind": kind, "data": data}) },
+		Simulate: func(ctx context.Context, a sim.Model) (sim.Result, error) {
 			run, err := h.simulate(ctx, u, id, a, seed)
 			if err != nil {
 				h.log.Error("simulate", "error", err, "idea", id)
@@ -190,7 +193,7 @@ func (h *ideas) message(w http.ResponseWriter, r *http.Request, u auth.User) {
 	}
 }
 
-func (h *ideas) simulate(ctx context.Context, u auth.User, idea uuid.UUID, a sim.Assumptions, seed int64) (store.Run, error) {
+func (h *ideas) simulate(ctx context.Context, u auth.User, idea uuid.UUID, a sim.Model, seed int64) (store.Run, error) {
 	res, err := sim.Run(a, uint64(seed)) // #nosec G115 -- Int64 is never negative
 	if err != nil {
 		return store.Run{}, err

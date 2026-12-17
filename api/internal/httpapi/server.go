@@ -11,6 +11,8 @@ import (
 	"github.com/sammyh3ndrix/hendrix/api/internal/agent"
 	"github.com/sammyh3ndrix/hendrix/api/internal/auth"
 	"github.com/sammyh3ndrix/hendrix/api/internal/config"
+	"github.com/sammyh3ndrix/hendrix/api/internal/priors"
+	"github.com/sammyh3ndrix/hendrix/api/internal/sim"
 	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
 
@@ -25,6 +27,7 @@ type Deps struct {
 func New(cfg config.Config, log *slog.Logger, d Deps) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/health", health(cfg))
+	mux.HandleFunc("GET /api/v1/engine", engine)
 
 	h := &ideas{cfg: cfg, log: log, store: d.Store, agent: d.Agent}
 	mux.HandleFunc("GET /api/v1/ideas", signedIn(d.Auth, h.list))
@@ -60,6 +63,12 @@ func health(cfg config.Config) http.HandlerFunc {
 			"ai":      ai,
 		})
 	}
+}
+
+// engine describes the building blocks, so the web app can label and format every number.
+func engine(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	writeJSON(w, http.StatusOK, map[string]any{"version": sim.Version, "priors": priors.Version(), "kinds": sim.Kinds})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

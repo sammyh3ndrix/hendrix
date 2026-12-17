@@ -2,9 +2,9 @@
 
 Working notes. These get revised as we decide things, then turned into the final solution document. **Working name: Hendrix** (formerly "Business Idea Simulator").
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
 
-**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits, thickened in later steps: monthly steps instead of weekly; assumptions drawn independently; numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Step 1 (data foundation) built: 9 public sources cleaned and checked, 69 ranges, US and 30-country survival curves, SBA loan risk, and the [methodology report](../analysis/methodology.md). Not connected to the engine or Claude yet. Still open in step 1: Kickstarter and Product Hunt (need the owner's own accounts). Next: step 2. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
+**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits still open: numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Step 1 (data foundation) built: 9 public sources cleaned and checked, 69 ranges, US and 30-country survival curves, SBA loan risk, and the [methodology report](../analysis/methodology.md). Still open in step 1: Kickstarter and Product Hunt (need the owner's own accounts). Step 2 (the full engine) built and connected (section 24.1, "As built"): 22 block kinds, weekly and monthly cash, benchmarks as starting points, currencies, goal-seek, stress tests, evidence updates and the tornado chart, with Claude calling five tools. The user acceptance checklist is in [acceptance-criteria.md](acceptance-criteria.md) and is updated with every change. Next: step 3. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
 
 ---
 
@@ -1906,6 +1906,22 @@ So it's not "one step down" from prediction modeling. It's a **decision-support 
 - **Property tests:** rules that must always hold, checked on thousands of random inputs. Examples: more customers never lowers revenue; higher costs never raise profit; zero sales means zero revenue; cash at month end = cash at start + money in − money out.
 - **Golden tests:** fixed scenarios whose full output is saved; any change to the output fails the test until reviewed.
 - **Statistical tests:** sampling from a known distribution reproduces its mean and spread within tolerance.
+
+#### As built (step 2, 2026-12-17)
+Code: `api/internal/sim` (engine), `api/internal/priors` (benchmarks and starting models), `api/internal/fx` (exchange rates), `api/internal/agent/tools.go` (Claude's tools).
+
+- **Blocks.** A model is a list of up to 24 blocks, each one of 22 kinds: revenue (sales, subscription, service, marketplace, audience, contracts), costs (fixed, marketing, staff, sales share, start-up), money (savings, loan, owner pay, tax), time, and feature mode (baseline, feature, and four effects). One table (`kinds.go`) defines every field's limits, units and help text. The validator, Claude's tool description and the web app's labels (`GET /api/v1/engine`) all read it, so they can't disagree.
+- **Calendar.** Real dates. Runs are cut at every week and month boundary, so monthly totals are exact and weekly cash is real (the skeleton was monthly only).
+- **Distributions.** Ranges people give are PERT. Benchmarks are different: their low and high are the 10th and 90th percentiles of real businesses, so they're drawn as a split normal through those three points (on the log-odds scale for shares). Fitting PERT to them failed: its bounded tails can't reach wide benchmarks.
+- **Correlation.** One-factor Gaussian copula: demand numbers move together (ρ 0.5), spending numbers too (ρ 0.3). Price elasticity defaults to −1.76 (range −2.62 to −0.5), from Tellis (1988) and Bijmolt et al. (2005).
+- **Luck.** Monthly sales get Poisson noise on top of the drawn rates, so a small business has realistic month-to-month swings.
+- **Common random numbers.** Every number draws from its own stream, seeded by its address. Changing one block doesn't reshuffle the others, and stress tests, goal-seek and the tornado chart replay the same draws.
+- **Widening.** Industry averages are narrower than single businesses. Measured on gross margin across the nine types (IRS industry figures against SEC company spread), single businesses spread a median **1.6×** as far on the log-odds scale. Ranges that describe industries are widened by that, and by a further **1.25×** outside the US (a judgement call, revisit with non-US data). Stock and receivables shares from large public companies aren't widened.
+- **Evidence weights** (power prior): sales 1, website 0.5, interviews 0.25, poll 0.1. One piece of evidence counts as at most 100 observations.
+- **Currencies.** European Central Bank daily reference rates, fetched by the server, cached six hours, falling back to the last good rates. Rates are frozen into each idea's model, so numbers don't drift day to day.
+- **Claude's tools.** `look_up_benchmarks`, `run_simulation` (the whole model every time), `add_evidence`, `solve_for_goal` and `stress_test`. A cited benchmark ID always gets the server's numbers, never Claude's. Claude only sees results in whole currency units.
+- **Limits.** At most two simulations run at once (192 MB container). 10,000 runs take about 0.2 s, a feature model about 0.55 s, a full stress test about 0.9 s.
+- **Old runs.** Runs saved by the skeleton engine (`skeleton-1`) are skipped when an idea loads; nothing was deployed with them.
 
 ### 24.2 Background jobs
 Several tasks take too long for a normal request: generating a solution document, creating a repo, competitor research, embedding, PDF/Word conversion, nightly aggregation, sending emails.

@@ -57,3 +57,24 @@ func TestCORSOnlyForAllowedOrigins(t *testing.T) {
 		}
 	}
 }
+
+func TestEngineDescribesEveryBlock(t *testing.T) {
+	rec := httptest.NewRecorder()
+	testServer().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/engine", nil))
+	var body struct {
+		Version string `json:"version"`
+		Kinds   []struct {
+			Name   string `json:"name"`
+			Fields []struct {
+				Name  string `json:"name"`
+				Money bool   `json:"money"`
+			} `json:"fields"`
+		} `json:"kinds"`
+	}
+	if err := json.NewDecoder(rec.Body).Decode(&body); err != nil || rec.Code != http.StatusOK {
+		t.Fatalf("%d %v", rec.Code, err)
+	}
+	if body.Version == "" || len(body.Kinds) < 20 || body.Kinds[0].Fields[0].Name != "price" || !body.Kinds[0].Fields[0].Money {
+		t.Errorf("body = %+v", body)
+	}
+}
