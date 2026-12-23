@@ -17,6 +17,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/sammyh3ndrix/hendrix/api/internal/repayment"
 )
 
 const (
@@ -84,6 +86,9 @@ type Model struct {
 	RatesDate string             `json:"rates_date,omitempty"`
 	// Priors is the version of the benchmarks that the sources refer to.
 	Priors string `json:"priors,omitempty"`
+	// Similar describes the business for a look at how others like it did with loans. It changes
+	// none of the simulation's numbers.
+	Similar *repayment.Business `json:"similar,omitempty"`
 }
 
 // IsFeature reports whether the model judges a feature rather than a business.

@@ -22,6 +22,34 @@ from .sba import (
 
 NAME = "sba-repayment"
 
+# For codes the SBA's files don't name in full.
+SECTORS = {
+    "11": "Farming, forestry and fishing",
+    "21": "Mining, oil and gas",
+    "22": "Utilities",
+    "23": "Construction",
+    "31": "Manufacturing",
+    "32": "Manufacturing",
+    "33": "Manufacturing",
+    "42": "Wholesale",
+    "44": "Retail",
+    "45": "Retail",
+    "48": "Transport",
+    "49": "Delivery and storage",
+    "51": "Information and media",
+    "52": "Finance and insurance",
+    "53": "Real estate and rentals",
+    "54": "Professional services",
+    "55": "Company management",
+    "56": "Business support services",
+    "61": "Education",
+    "62": "Health care and social services",
+    "71": "Arts, entertainment and recreation",
+    "72": "Hotels, restaurants and bars",
+    "81": "Repairs, personal and other services",
+    "92": "Public administration",
+}
+
 
 def build(version: str) -> None:
     scores, each = test_years(TESTING)
@@ -47,7 +75,7 @@ def _write(path, value) -> None:
     path.write_text(json.dumps(value, indent=1) + "\n", encoding="utf8", newline="\n")
 
 
-def _line(line: Line) -> dict:
+def _line(line: Line, average: float) -> dict:
     c = line.conditions
     return {
         "intercept": round(line.intercept, 6),
@@ -56,24 +84,37 @@ def _line(line: Line) -> dict:
         "typical": round(c.typical, 4),
         "downturn": round(c.downturn, 4),
         "worst_year": c.worst_year,
+        "average": round(average, 4),  # of the group, in a typical year
     }
 
 
 def as_json(model: Model, loans: pl.DataFrame, new: pl.DataFrame, version: str) -> dict:
     low, high = (loans["log_amount"].quantile(q) for q in (0.01, 0.99))
+    typical = model.risk(loans)["typical"]
+    is_new = loans["new_business"].to_numpy()
+    named = (
+        loans.drop_nulls(["naics", "industry"])
+        .group_by("naics", "industry")
+        .len()
+        .sort("len", "industry")
+        .unique("naics", keep="last", maintain_order=True)
+    )
     return {
         "version": f"{NAME}-{version}",
         "horizon_years": HORIZON,
         "loans": loans.height,
-        "new": _line(model.new),
-        "existing": _line(model.existing),
+        "years": [loans["year"].min(), loans["year"].max()],
+        "new": _line(model.new, float(typical[is_new].mean())),
+        "existing": _line(model.existing, float(typical[~is_new].mean())),
         # Beyond these amounts there's little to learn from, so the edge is used instead.
         "amount": {"low": round(math.exp(low)), "high": round(math.exp(high))},
         # Used when someone hasn't said. The records' own "not reported" goes with lower risk, which
         # is about how forms were filled in, not about the business.
         "usual_jobs": round(math.exp(new["log_jobs"].median())),
-        "new_business_typical": round(float(model.risk(new)["typical"].mean()), 4),
         "industries": {k: round(v, 3) for k, v in sorted(model.risks.industry.ratios.items())},
+        "names": dict(
+            sorted((SECTORS | dict(named.select("naics", "industry").iter_rows())).items())
+        ),
         "states": {k: round(v, 3) for k, v in sorted(model.risks.state.ratios.items())},
     }
 

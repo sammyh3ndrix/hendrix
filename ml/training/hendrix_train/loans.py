@@ -44,6 +44,7 @@ def finished(loans: pl.DataFrame, as_of: date) -> pl.DataFrame:
     ).select(
         "loan",
         "naics",
+        "industry",
         "state",
         pl.col("disbursed").dt.year().alias("year"),
         ((pl.col("outcome") == "charged_off") & (pl.col("years") < HORIZON)).alias("written_off"),

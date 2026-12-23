@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sammyh3ndrix/hendrix/api/internal/repayment"
 	"github.com/sammyh3ndrix/hendrix/api/internal/sim"
 	"github.com/sammyh3ndrix/hendrix/api/internal/store"
 )
@@ -22,7 +23,8 @@ func r(low, likely, high float64) sim.Range { return sim.Range{Low: low, Likely:
 func DemoModel(today time.Time) sim.Model {
 	return sim.Model{
 		BusinessType: "subscription", Country: "USA", Currency: "USD", Months: 24,
-		Start: firstOfNextMonth(today),
+		Start:   firstOfNextMonth(today),
+		Similar: &repayment.Business{Amount: 10_000, Industry: "713940", State: "GA", New: true, Jobs: 2, LegalForm: "corporation"},
 		Blocks: []sim.Block{
 			{ID: "members", Kind: "subscription", Label: "Members", Values: []sim.Value{
 				{Name: "price", Range: r(15, 20, 30)},

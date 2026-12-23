@@ -169,8 +169,8 @@ func TestSimulatesThenExplains(t *testing.T) {
 	if b, _ := json.Marshal(first["messages"]); !strings.Contains(string(b), "current_assumptions") {
 		t.Error("Claude wasn't told what's on the canvas")
 	}
-	if tools, _ := first["tools"].([]any); len(tools) != 5 {
-		t.Errorf("sent %d tools, want 5", len(tools))
+	if tools, _ := first["tools"].([]any); len(tools) != 6 {
+		t.Errorf("sent %d tools, want 6", len(tools))
 	}
 }
 
@@ -290,6 +290,63 @@ func TestEvidenceStressAndGoals(t *testing.T) {
 	play(t, f, nil)
 	if _, isErr := toolResult(t, f.requests[1]); !isErr {
 		t.Error("a stress test ran without a model")
+	}
+}
+
+func TestSimilarBusinesses(t *testing.T) {
+	ask := func(state, industry string, amount float64) call {
+		return call{similarTool, map[string]any{"amount": amount, "industry": industry, "state": state,
+			"new": true, "franchise": false, "jobs": 0, "legal_form": "corporation"}}
+	}
+	m := demo
+	m.Similar = nil
+	next := m
+	next.Months = 36
+	f := &fakeClaude{replies: []string{
+		reply("tool_use", ask("Georgia", "722511", 50_000)), // fixable
+		reply("tool_use", ask("GA", "722511", 50_000)),
+		reply("tool_use", simulate(next)), // a later version keeps it
+		reply("end_turn", "Done."),
+	}}
+	o := play(t, f, &m)
+	if o.err != nil || len(o.runs) != 2 {
+		t.Fatalf("%v, %d runs", o.err, len(o.runs))
+	}
+	if text, isErr := toolResult(t, f.requests[1]); !isErr || !strings.Contains(text, "Georgia") {
+		t.Errorf("a state in full gave %q", text)
+	}
+	for i, r := range o.runs {
+		if r.Similar == nil || r.Similar.State != "GA" {
+			t.Errorf("run %d: similar = %+v", i, r.Similar)
+		}
+		if text, isErr := toolResult(t, f.requests[i+2]); isErr || !strings.Contains(text, "Full-Service Restaurants (722511)") || !strings.Contains(text, "downturn_like_2007") {
+			t.Errorf("result %d = %q", i, text)
+		}
+	}
+
+	// It changes nothing in the simulation itself.
+	with, _ := sim.Run(o.runs[0], 1)
+	without, _ := sim.Run(m, 1)
+	if with.Similar == nil {
+		t.Fatal("no similar businesses in the result")
+	}
+	with.Similar = nil
+	if !reflect.DeepEqual(with, without) {
+		t.Error("looking at similar businesses moved the simulation")
+	}
+
+	// US only, and it goes if the idea moves abroad.
+	abroad := o.runs[0]
+	abroad.Country, abroad.Currency = "FRA", "EUR"
+	f = &fakeClaude{replies: []string{
+		reply("tool_use", simulate(abroad)), reply("tool_use", ask("", "", 50_000)), reply("end_turn", "Done."),
+	}}
+	o = play(t, f, &o.runs[0])
+	if o.err != nil || len(o.runs) != 1 || o.runs[0].Similar != nil {
+		t.Fatalf("%v, runs = %+v", o.err, o.runs)
+	}
+	if text, isErr := toolResult(t, f.requests[2]); !isErr || !strings.Contains(text, "only cover the US") {
+		t.Errorf("abroad = %q", text)
 	}
 }
 
