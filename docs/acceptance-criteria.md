@@ -11,7 +11,7 @@ This is the checklist for testing Hendrix by hand before launch. Each row pairs 
 
 **Setup for testing.** Run `task dev` (or `docker compose up --build api` plus `npm --prefix web run dev`), then open http://localhost:3000. Without an Anthropic key the app runs in **demo mode**: the engine, saving and live updates are real, but replies use sample numbers. Rows marked *(Claude)* need a key in `.env`.
 
-Last updated: 2026-12-17 (step 2, the full engine).
+Last updated: 2026-12-23 (step 3, the SBA repayment model).
 
 ---
 
@@ -122,6 +122,20 @@ Last updated: 2026-12-17 (step 2, the full engine).
 | J9.2 | Compare a benchmark on the canvas with the methodology report. | Same ID and source. Ranges for single businesses are wider than industry averages (×1.6, measured) and wider again outside the US (×1.25). | Auto (`TestRangesMatchTheBenchmarks`, `TestWidening`) |
 | J9.3 | Run `task data:priors VERSION=…`. | Ranges are rebuilt and copied into the API; a test fails if the copy is stale. | Auto (`TestCopyIsCurrent`) |
 | J9.4 | Start any of the nine business types. | A starting model with benchmark numbers already filled in runs without errors. | Auto (`TestEveryStarterRuns`) |
+
+## Journey 10: How similar businesses did with loans (step 3)
+
+The model is built and tested, but nothing shows it to users yet.
+
+| ID | Interaction | Expected outcome | Status |
+|---|---|---|---|
+| J10.1 | Open the model card, `artifacts/models/sba-repayment-2026-12/README.md`. | It says what the model answers, what it learned from, how it did on years it hadn't seen, what it lost to or beat, and its limits. | Built |
+| J10.2 | Ask the API's model about a business. | The same answer the model gave in Python when it was fitted. | Auto (`TestMatchesPython`) |
+| J10.3 | Leave out the industry, state or number of jobs. | It uses the average industry or state, or a usual number of jobs. Not saying how many jobs isn't treated as a sign of lower risk. | Auto (`TestGapsAndEdges`) |
+| J10.4 | Ask about a loan far bigger or smaller than any it has seen. | It answers for the nearest amount it knows, and says which amount it used. | Auto (`TestGapsAndEdges`) |
+| J10.5 | Run `task models:sba VERSION=…`. | The model is tested, refitted and copied into the API; a test fails if the copy is stale. | Auto (`test_the_api_has_the_current_model`) |
+| J10.6 | Look at the canvas for a US idea that needs a loan. | A "how similar businesses did" panel shows the share written off in a calm year, a typical one and a downturn, next to the average new business. It says it isn't a lending decision. | Planned |
+| J10.7 | Look at the canvas for an idea outside the US. | No loan panel, or a clear note that the data is US only. | Planned |
 
 ## Planned journeys (criteria to fill in as each is built)
 

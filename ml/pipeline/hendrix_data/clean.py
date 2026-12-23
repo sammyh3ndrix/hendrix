@@ -171,6 +171,9 @@ _SBA_COLUMNS = [
     "naicscode",
     "projectstate",
     "businessage",
+    "businesstype",
+    "franchisename",
+    "jobssupported",
     "loanstatus",
     "paidinfulldate",
     "chargeoffdate",
@@ -238,6 +241,10 @@ def _sba_file(path: Path) -> pl.DataFrame:
         .then(None)
         .otherwise(age.is_in(_SBA_NEW))
         .alias("new_business"),
+        pl.col("businesstype").str.strip_chars().str.to_lowercase().alias("legal_form"),
+        pl.col("franchisename").is_not_null().alias("franchise"),
+        # Zero is far too common to be a real count, so treat it as not answered.
+        pl.when(_number("jobssupported") > 0).then(_number("jobssupported")).alias("jobs"),
         _number("grosschargeoffamount").alias("charged_off_amount"),
     )
     usable = df.filter(

@@ -2,9 +2,9 @@
 
 Working notes. These get revised as we decide things, then turned into the final solution document. **Working name: Hendrix** (formerly "Business Idea Simulator").
 
-Last updated: 2026-12-17
+Last updated: 2026-12-23
 
-**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits still open: numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Step 1 (data foundation) built: 9 public sources cleaned and checked, 69 ranges, US and 30-country survival curves, SBA loan risk, and the [methodology report](../analysis/methodology.md). Still open in step 1: Kickstarter and Product Hunt (need the owner's own accounts). Step 2 (the full engine) built and connected (section 24.1, "As built"): 22 block kinds, weekly and monthly cash, benchmarks as starting points, currencies, goal-seek, stress tests, evidence updates and the tornado chart, with Claude calling five tools. The user acceptance checklist is in [acceptance-criteria.md](acceptance-criteria.md) and is updated with every change. Next: step 3. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
+**Status:** step 0 (project foundation) done. Step 0.5 (walking skeleton) built: idea → Go → Claude (one tool) → engine → live chart, streamed, saved, with RLS. Only demo mode has run so far; the Claude path is tested against scripted replies, not the live API. Skeleton limits still open: numbers in replies are not yet checked against results (7.6); one stream per reply instead of one per tab, so a reload stops a reply (20.5); no sign-in beyond guests. Step 1 (data foundation) built: 9 public sources cleaned and checked, 69 ranges, US and 30-country survival curves, SBA loan risk, and the [methodology report](../analysis/methodology.md). Still open in step 1: Kickstarter and Product Hunt (need the owner's own accounts). Step 2 (the full engine) built and connected (section 24.1, "As built"): 22 block kinds, weekly and monthly cash, benchmarks as starting points, currencies, goal-seek, stress tests, evidence updates and the tornado chart, with Claude calling five tools. The user acceptance checklist is in [acceptance-criteria.md](acceptance-criteria.md) and is updated with every change. Step 3 (models) started: the SBA repayment model is built, tested and scored in Go, but not yet shown to users or given to Claude ([model card](../artifacts/models/sba-repayment-2026-12/README.md)). The launch success model and most of the Idea Encoder wait for Kickstarter and Product Hunt. Hosting moved to AWS (section 24.14). Engineering foundations in section 24; decisions and remaining defaults in section 25.
 
 ---
 
@@ -128,6 +128,10 @@ flowchart LR
 | 2026-12-16 | Every range says what its spread is between (industries, price groups or businesses) | Public averages understate how much individual businesses differ; the engine has to widen those ranges |
 | 2026-12-16 | Gross margin takes its typical value from the IRS and its spread from SEC companies under $1 billion in sales | The IRS covers small businesses but only as averages; the SEC shows individual companies |
 | 2026-12-16 | Recurly churn and Userpilot feature adoption left out | Recurly's figures look mislabeled; Userpilot's couldn't be matched to its own report |
+| 2026-12-23 | The SBA model is a logistic regression run in Go, not XGBoost in the ML service | XGBoost had to clearly beat it on later years and didn't. A formula needs no ONNX, no extra service and no extra memory |
+| 2026-12-23 | The SBA model never uses the loan's term | It gives the outcome away: 88% of written-off loans have a term that isn't whole years, against 15% of the rest |
+| 2026-12-23 | Loan risk is shown for a calm year, a typical one and a downturn, never as one number | The economy matters as much as the business: 2% to 5% of loans paid out from 2010 to 2021 were written off, and 27% of those from 2007 |
+| 2026-12-23 | The SBA model is context only, never for lending decisions | It isn't built or checked for that, and credit decisions have their own laws |
 | 2026-12-16 | SBA borrower names and addresses are deleted in the first cleaning step | Not needed, and personal |
 | 2026-12-16 | `DATA_CONTACT_EMAIL` is sent only to the SEC and the BLS | Both ask automated downloads for one |
 
@@ -206,7 +210,7 @@ The platform has five kinds of "number machines." Only some of them are machine 
 |---|---|---|---|---|
 | 1 | **Idea Encoder** | Deep learning: fine-tuned transformer, multi-task | PyTorch + Hugging Face → ONNX int8 | What is this idea? (embedding, business type, industry) |
 | 2 | **Launch success model** | Deep learning head vs. XGBoost baseline | PyTorch, XGBoost → ONNX | How did launches like this do? |
-| 3 | **SBA repayment model** | Classical ML | XGBoost → ONNX | How did similar small businesses do with loans? |
+| 3 | **SBA repayment model** | Classical ML | Logistic regression (beat XGBoost), run in Go | How did similar small businesses do with loans? |
 | 4 | **Priors and survival curves** | Statistics | R | What are realistic ranges? How long do businesses like this last? |
 | 5 | **Simulation engine** | Monte Carlo (not ML), built from composable revenue and cost blocks (section 13.1) | Go | What do *your* assumptions imply, month by month, including cash? |
 
@@ -222,7 +226,7 @@ The platform has five kinds of "number machines." Only some of them are machine 
 
 **How it works here:** we use each where it's strongest, and prove it with measurements.
 - **Deep learning for text.** Product descriptions are messy language, so the Idea Encoder (a transformer) handles them.
-- **Classical ML for tables.** SBA loans have no description, just industry code, state, loan size, jobs, year. XGBoost usually beats neural networks on data like that, so the SBA model is XGBoost.
+- **Classical ML for tables.** SBA loans have no description, just industry code, state, loan size, jobs, year. XGBoost usually beats neural networks on data like that, so it was the plan for SBA. Tested on 2018 to 2021 loans, it didn't beat plain logistic regression, so the simpler model ships.
 - **Both, competing, for launch success.** Kickstarter has text *and* table data (goal, price, category, campaign length). We train:
   - **Baseline A:** always predict the average success rate.
   - **Baseline B:** XGBoost on the table fields only.
@@ -531,7 +535,7 @@ The platform has five kinds of "number machines." Only some of them are machine 
 1. Build training sets; split by time.
 2. Train baselines (average, XGBoost).
 3. Fine-tune the Idea Encoder (multi-task).
-4. Train the success model on the new embeddings; train the SBA XGBoost model.
+4. Train the success model on the new embeddings. The SBA model is separate: `task models:sba VERSION=2026-12` tests it, fits it and copies it into the API (about 20 seconds, no GPU).
 5. Evaluate everything (7.13); keep only winners.
 6. Export to ONNX, quantize, re-evaluate.
 7. Save to `artifacts/models/<name>-<date>/` with the eval report.

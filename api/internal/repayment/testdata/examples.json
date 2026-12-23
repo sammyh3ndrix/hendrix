@@ -1,0 +1,114 @@
+[
+ {
+  "business": {
+   "amount": 50000,
+   "industry": "722511",
+   "state": "TX",
+   "new": true,
+   "franchise": false,
+   "jobs": 5,
+   "legal_form": "corporation"
+  },
+  "calm": 0.071876,
+  "typical": 0.083158,
+  "downturn": 0.265129
+ },
+ {
+  "business": {
+   "amount": 150000,
+   "industry": "812112",
+   "state": "GA",
+   "new": true,
+   "franchise": true,
+   "jobs": 12,
+   "legal_form": "corporation"
+  },
+  "calm": 0.071722,
+  "typical": 0.082981,
+  "downturn": 0.264678
+ },
+ {
+  "business": {
+   "amount": 15000,
+   "industry": "484110",
+   "state": "FL",
+   "new": true,
+   "franchise": false,
+   "jobs": 1,
+   "legal_form": "individual"
+  },
+  "calm": 0.157834,
+  "typical": 0.17999,
+  "downturn": 0.466128
+ },
+ {
+  "business": {
+   "amount": 400000,
+   "industry": "621210",
+   "state": "CA",
+   "new": false,
+   "franchise": false,
+   "jobs": 9,
+   "legal_form": "partnership"
+  },
+  "calm": 0.003561,
+  "typical": 0.005028,
+  "downturn": 0.029173
+ },
+ {
+  "business": {
+   "amount": 2000000,
+   "industry": "721110",
+   "state": "WY",
+   "new": false,
+   "franchise": true,
+   "jobs": 40,
+   "legal_form": "corporation"
+  },
+  "calm": 0.000169,
+  "typical": 0.00024,
+  "downturn": 0.001423
+ },
+ {
+  "business": {
+   "amount": 30000,
+   "industry": "54",
+   "state": "NY",
+   "new": true,
+   "franchise": false,
+   "jobs": 2,
+   "legal_form": "individual"
+  },
+  "calm": 0.088274,
+  "typical": 0.101847,
+  "downturn": 0.31085
+ },
+ {
+  "business": {
+   "amount": 75000,
+   "industry": "",
+   "state": "",
+   "new": true,
+   "franchise": false,
+   "jobs": 3,
+   "legal_form": "corporation"
+  },
+  "calm": 0.055244,
+  "typical": 0.064095,
+  "downturn": 0.214092
+ },
+ {
+  "business": {
+   "amount": 75000,
+   "industry": "999999",
+   "state": "ZZ",
+   "new": false,
+   "franchise": false,
+   "jobs": 3,
+   "legal_form": "corporation"
+  },
+  "calm": 0.04205,
+  "typical": 0.058444,
+  "downturn": 0.269578
+ }
+]

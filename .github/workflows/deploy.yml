@@ -62,6 +62,7 @@ jobs:
               echo "hendrix/$svc:$TAG already pushed"; continue
             fi
             docker buildx build --platform linux/arm64 --build-arg VERSION="$TAG" \
+              --no-cache-filter runtime \
               --cache-from type=gha,scope=arm-$svc --cache-to type=gha,mode=max,scope=arm-$svc \
               -t "$REGISTRY/hendrix/$svc:$TAG" --push "$svc"
           done

@@ -1,0 +1,361 @@
+{
+ "version": "sba-repayment-2026-12",
+ "trained_on": {
+  "loans": 1031088,
+  "new_businesses": 285532,
+  "from": "2001-01-01",
+  "written_off": 0.1004
+ },
+ "chose_settings_on": [
+  2010,
+  2011,
+  2012
+ ],
+ "tested_on": {
+  "years": [
+   2018,
+   2019,
+   2020,
+   2021
+  ],
+  "loans": 129569,
+  "new_businesses": 39234
+ },
+ "scores": [
+  {
+   "loans": "all",
+   "model": "average",
+   "log_loss": 0.2034,
+   "shape": 0.1516,
+   "auc": 0.5
+  },
+  {
+   "loans": "all",
+   "model": "industry table",
+   "log_loss": 0.1965,
+   "shape": 0.1485,
+   "auc": 0.6166
+  },
+  {
+   "loans": "all",
+   "model": "xgboost",
+   "log_loss": 0.1687,
+   "shape": 0.1447,
+   "auc": 0.692
+  },
+  {
+   "loans": "all",
+   "model": "logistic",
+   "log_loss": 0.1719,
+   "shape": 0.143,
+   "auc": 0.7024
+  },
+  {
+   "loans": "all",
+   "model": "calm",
+   "log_loss": 0.1434,
+   "shape": 0.1428,
+   "auc": 0.7048
+  },
+  {
+   "loans": "all",
+   "model": "typical",
+   "log_loss": 0.153,
+   "shape": 0.1427,
+   "auc": 0.7051
+  },
+  {
+   "loans": "all",
+   "model": "downturn",
+   "log_loss": 0.2472,
+   "shape": 0.1438,
+   "auc": 0.6952
+  },
+  {
+   "loans": "new",
+   "model": "average",
+   "log_loss": 0.2204,
+   "shape": 0.1801,
+   "auc": 0.5
+  },
+  {
+   "loans": "new",
+   "model": "industry table",
+   "log_loss": 0.2113,
+   "shape": 0.1768,
+   "auc": 0.6014
+  },
+  {
+   "loans": "new",
+   "model": "xgboost",
+   "log_loss": 0.1902,
+   "shape": 0.1714,
+   "auc": 0.6813
+  },
+  {
+   "loans": "new",
+   "model": "logistic",
+   "log_loss": 0.1954,
+   "shape": 0.1713,
+   "auc": 0.6804
+  },
+  {
+   "loans": "new",
+   "model": "calm",
+   "log_loss": 0.1717,
+   "shape": 0.1713,
+   "auc": 0.6804
+  },
+  {
+   "loans": "new",
+   "model": "typical",
+   "log_loss": 0.1828,
+   "shape": 0.1713,
+   "auc": 0.6804
+  },
+  {
+   "loans": "new",
+   "model": "downturn",
+   "log_loss": 0.2469,
+   "shape": 0.1713,
+   "auc": 0.6804
+  }
+ ],
+ "advantage": {
+  "all, over xgboost": [
+   0.001553,
+   0.001871,
+   0.002192
+  ],
+  "all, over industry table": [
+   0.005005,
+   0.005572,
+   0.006213
+  ],
+  "new, over xgboost": [
+   -0.000326,
+   0.000151,
+   0.00072
+  ],
+  "new, over industry table": [
+   0.005093,
+   0.005813,
+   0.006664
+  ]
+ },
+ "by_year": [
+  {
+   "year": 2018,
+   "loans": "all",
+   "actual": 0.047,
+   "calm": 0.0384,
+   "typical": 0.0737,
+   "downturn": 0.1938
+  },
+  {
+   "year": 2018,
+   "loans": "new",
+   "actual": 0.0523,
+   "calm": 0.0502,
+   "typical": 0.085,
+   "downturn": 0.1703
+  },
+  {
+   "year": 2019,
+   "loans": "all",
+   "actual": 0.0402,
+   "calm": 0.0352,
+   "typical": 0.0703,
+   "downturn": 0.1897
+  },
+  {
+   "year": 2019,
+   "loans": "new",
+   "actual": 0.0491,
+   "calm": 0.0472,
+   "typical": 0.0838,
+   "downturn": 0.17
+  },
+  {
+   "year": 2020,
+   "loans": "all",
+   "actual": 0.0255,
+   "calm": 0.0335,
+   "typical": 0.0643,
+   "downturn": 0.1703
+  },
+  {
+   "year": 2020,
+   "loans": "new",
+   "actual": 0.036,
+   "calm": 0.0457,
+   "typical": 0.0796,
+   "downturn": 0.164
+  },
+  {
+   "year": 2021,
+   "loans": "all",
+   "actual": 0.0285,
+   "calm": 0.0316,
+   "typical": 0.0579,
+   "downturn": 0.1515
+  },
+  {
+   "year": 2021,
+   "loans": "new",
+   "actual": 0.0388,
+   "calm": 0.0447,
+   "typical": 0.076,
+   "downturn": 0.1596
+  }
+ ],
+ "written_off_by_tenth_of_risk": [
+  {
+   "estimated": 0.0065,
+   "actual": 0.0038
+  },
+  {
+   "estimated": 0.0147,
+   "actual": 0.0133
+  },
+  {
+   "estimated": 0.0225,
+   "actual": 0.0196
+  },
+  {
+   "estimated": 0.0298,
+   "actual": 0.0288
+  },
+  {
+   "estimated": 0.0365,
+   "actual": 0.041
+  },
+  {
+   "estimated": 0.0433,
+   "actual": 0.0418
+  },
+  {
+   "estimated": 0.0508,
+   "actual": 0.0499
+  },
+  {
+   "estimated": 0.0599,
+   "actual": 0.063
+  },
+  {
+   "estimated": 0.0727,
+   "actual": 0.0805
+  },
+  {
+   "estimated": 0.101,
+   "actual": 0.0958
+  }
+ ],
+ "by_year_paid_out": [
+  {
+   "year": 2001,
+   "loans": 37252,
+   "written_off": 0.0683
+  },
+  {
+   "year": 2002,
+   "loans": 45881,
+   "written_off": 0.0696
+  },
+  {
+   "year": 2003,
+   "loans": 60476,
+   "written_off": 0.0879
+  },
+  {
+   "year": 2004,
+   "loans": 72747,
+   "written_off": 0.1005
+  },
+  {
+   "year": 2005,
+   "loans": 78554,
+   "written_off": 0.1518
+  },
+  {
+   "year": 2006,
+   "loans": 84254,
+   "written_off": 0.2352
+  },
+  {
+   "year": 2007,
+   "loans": 80472,
+   "written_off": 0.2796
+  },
+  {
+   "year": 2008,
+   "loans": 53406,
+   "written_off": 0.1791
+  },
+  {
+   "year": 2009,
+   "loans": 35341,
+   "written_off": 0.0823
+  },
+  {
+   "year": 2010,
+   "loans": 38142,
+   "written_off": 0.046
+  },
+  {
+   "year": 2011,
+   "loans": 39127,
+   "written_off": 0.0358
+  },
+  {
+   "year": 2012,
+   "loans": 36082,
+   "written_off": 0.0338
+  },
+  {
+   "year": 2013,
+   "loans": 38003,
+   "written_off": 0.0324
+  },
+  {
+   "year": 2014,
+   "loans": 44847,
+   "written_off": 0.0373
+  },
+  {
+   "year": 2015,
+   "loans": 50581,
+   "written_off": 0.0392
+  },
+  {
+   "year": 2016,
+   "loans": 52190,
+   "written_off": 0.0387
+  },
+  {
+   "year": 2017,
+   "loans": 54164,
+   "written_off": 0.0449
+  },
+  {
+   "year": 2018,
+   "loans": 39924,
+   "written_off": 0.047
+  },
+  {
+   "year": 2019,
+   "loans": 32394,
+   "written_off": 0.0402
+  },
+  {
+   "year": 2020,
+   "loans": 27807,
+   "written_off": 0.0255
+  },
+  {
+   "year": 2021,
+   "loans": 29444,
+   "written_off": 0.0285
+  }
+ ]
+}

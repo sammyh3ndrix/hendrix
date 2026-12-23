@@ -8,7 +8,7 @@ tasks:
     desc: Install dependencies for every part
     cmds:
       - cd web && npm install
-      - cd ml && python -m venv .venv && .venv/bin/pip install -e ".[dev,pipeline]"
+      - cd ml && python -m venv .venv && .venv/bin/pip install -e ".[dev,pipeline,train]"
       - cd api && go mod download
 
   db:start:
@@ -26,7 +26,7 @@ tasks:
     desc: pgTAP policy tests (RLS) + database linter
     cmds:
       - npx supabase test db
-      - npx supabase db lint --level warning
+      - npx supabase db lint --schema public --level warning
 
   dev:
     desc: Run API, web and ML service with hot reload
@@ -78,6 +78,12 @@ tasks:
       - docker run --rm -v "{{.ROOT_DIR}}:/work" hendrix-analysis quarto render analysis/methodology.qmd
       # The API embeds its own copy, and a test fails if the two differ.
       - cp artifacts/priors/priors-{{.VERSION}}.json api/internal/priors/priors.json
+
+  models:sba:
+    desc: Test, fit and save the loan repayment model, and copy it into the API (VERSION=2026-12)
+    dir: ml/training
+    requires: { vars: [VERSION] }
+    cmd: ../.venv/bin/python -m hendrix_train.sba build --version {{.VERSION}}
 
   infra:plan:
     dir: infra

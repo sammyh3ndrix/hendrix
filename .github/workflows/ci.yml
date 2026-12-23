@@ -81,7 +81,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: pip install -e ".[dev,pipeline]"
+      - run: pip install -e ".[dev,pipeline,train]"
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - run: pip-audit --skip-editable
@@ -98,7 +98,8 @@ jobs:
       - name: pgTAP policy tests
         run: supabase test db
       - name: Supabase database linter
-        run: supabase db lint --level warning --fail-on warning
+        # Only our own schema: Supabase's built-in ones change with its releases.
+        run: supabase db lint --schema public --level warning --fail-on warning
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
@@ -137,6 +138,8 @@ jobs:
           context: ${{ matrix.service }}
           load: true
           tags: hendrix/${{ matrix.service }}:ci
+          # Never cached, or `apk upgrade` would keep installing whatever was newest the first time.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
       - name: Trivy image scan
