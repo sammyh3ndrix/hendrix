@@ -8,7 +8,9 @@
 
 # Data and build outputs (data lives in S3, artifacts are built)
 /data/
-/artifacts/models/
+/artifacts/models/*
+# Small enough to keep: a table of numbers, its test results and its model card.
+!/artifacts/models/sba-repayment-*/
 node_modules/
 .next/
 __pycache__/
