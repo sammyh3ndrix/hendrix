@@ -138,6 +138,8 @@ jobs:
           context: ${{ matrix.service }}
           load: true
           tags: hendrix/${{ matrix.service }}:ci
+          # Never cached, or `apk upgrade` would keep installing whatever was newest the first time.
+          no-cache-filters: runtime
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
       - name: Trivy image scan
