@@ -11,7 +11,7 @@ This is the checklist for testing Hendrix by hand before launch. Each row pairs 
 
 **Setup for testing.** Run `task dev` (or `docker compose up --build api` plus `npm --prefix web run dev`), then open http://localhost:3000. Without an Anthropic key the app runs in **demo mode**: the engine, saving and live updates are real, but replies use sample numbers. Rows marked *(Claude)* need a key in `.env`.
 
-Last updated: 2026-12-23 (step 3, the SBA repayment model).
+Last updated: 2026-12-23 (step 3, the SBA repayment model and its panel).
 
 ---
 
@@ -125,7 +125,7 @@ Last updated: 2026-12-23 (step 3, the SBA repayment model).
 
 ## Journey 10: How similar businesses did with loans (step 3)
 
-The model is built and tested, but nothing shows it to users yet.
+For US businesses only. The panel is context for the person, never for lending decisions.
 
 | ID | Interaction | Expected outcome | Status |
 |---|---|---|---|
@@ -134,8 +134,12 @@ The model is built and tested, but nothing shows it to users yet.
 | J10.3 | Leave out the industry, state or number of jobs. | It uses the average industry or state, or a usual number of jobs. Not saying how many jobs isn't treated as a sign of lower risk. | Auto (`TestGapsAndEdges`) |
 | J10.4 | Ask about a loan far bigger or smaller than any it has seen. | It answers for the nearest amount it knows, and says which amount it used. | Auto (`TestGapsAndEdges`) |
 | J10.5 | Run `task models:sba VERSION=…`. | The model is tested, refitted and copied into the API; a test fails if the copy is stale. | Auto (`test_the_api_has_the_current_model`) |
-| J10.6 | Look at the canvas for a US idea that needs a loan. | A "how similar businesses did" panel shows the share written off in a calm year, a typical one and a downturn, next to the average new business. It says it isn't a lending decision. | Planned |
-| J10.7 | Look at the canvas for an idea outside the US. | No loan panel, or a clear note that the data is US only. | Planned |
+| J10.6 | Describe a US idea that needs outside money, or ask how others like it did with loans. | "Checking how similar businesses did" shows while it works. A panel on the canvas gives the share of loans written off in a calm year, a typical one and a downturn, and the average to compare with. It names the industry, state and amount it looked at, and says it isn't the chance of failing or of getting a loan. | Built (panel seen in demo mode; Claude's part tested with scripted replies, `TestSimilarBusinesses`) |
+| J10.7 | Ask the same about an idea outside the US, or a product feature. | No panel. Claude is told the records are US only, or only about whole businesses, and carries on without them. | Auto for other countries (`TestSimilarBusinesses`); Built for features |
+| J10.8 | Change an assumption after the panel appears. | The panel stays. None of the simulation's numbers change because of it. | Auto (`TestSimilarBusinesses`) |
+| J10.9 | Move the idea to another country. | The panel goes away. | Auto (`TestSimilarBusinesses`) |
+| J10.10 | Reload a saved idea that has the panel. | The panel is still there with the same numbers. | Built |
+| J10.11 | Scroll the canvas to the bottom on a computer. | Only the canvas scrolls. The header and chat stay put. | Built |
 
 ## Planned journeys (criteria to fill in as each is built)
 

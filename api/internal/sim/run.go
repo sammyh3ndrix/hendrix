@@ -3,6 +3,8 @@ package sim
 import (
 	"math"
 	"slices"
+
+	"github.com/sammyh3ndrix/hendrix/api/internal/repayment"
 )
 
 // Band holds the 10th, 50th and 90th percentile of something. Amounts are in cents: hundredths of
@@ -44,6 +46,8 @@ type Result struct {
 	Streams []StreamResult `json:"streams"`
 	Drivers []Driver       `json:"drivers"`
 	Updates []Update       `json:"updates,omitempty"`
+
+	Similar *repayment.Risk `json:"similar,omitempty"` // when the model has Similar
 }
 
 // Summary is the short version of a result, used to compare plans.
@@ -102,10 +106,20 @@ func Run(m Model, seed uint64) (Result, error) {
 	if err := m.Validate(); err != nil {
 		return Result{}, err
 	}
+	var similar *repayment.Risk
+	if m.Similar != nil {
+		risk, err := repayment.Estimate(*m.Similar)
+		if err != nil {
+			return Result{}, err
+		}
+		similar = &risk
+	}
 	slots <- struct{}{}
 	defer func() { <-slots }()
 	p := newPlan(m)
-	return p.run(p.draw(seed, Runs), true), nil
+	res := p.run(p.draw(seed, Runs), true)
+	res.Similar = similar
+	return res, nil
 }
 
 // each plays every run and hands it to visit. The path is reused, so visit must copy what it keeps.

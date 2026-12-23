@@ -6,6 +6,7 @@ import { count, humanize, money, monthLabel, odds, percent, price } from "@/lib/
 import { CashChart } from "./cash-chart";
 import { Drivers } from "./drivers";
 import { Insights } from "./insights";
+import { SimilarBusinesses } from "./similar-businesses";
 
 export function Canvas({ run, insights, loading }: { run: Run | null; insights: Insight[]; loading: boolean }) {
   const kinds = useKinds();
@@ -67,6 +68,7 @@ export function Canvas({ run, insights, loading }: { run: Run | null; insights: 
       <Drivers result={r} model={m} format={format} />
       {insights.length > 0 && <Insights insights={insights} model={m} format={format} />}
       {r.updates && r.updates.length > 0 && <Updates run={run} format={format} />}
+      {m.similar && r.similar && <SimilarBusinesses business={m.similar} risk={r.similar} />}
       <Assumptions model={m} format={format} />
     </div>
   );

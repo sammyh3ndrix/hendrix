@@ -47,8 +47,8 @@ New businesses, average of the test years:
 
 AUC is how often it puts a loan that failed above one that didn't: 0.5 is a coin toss, 1 is
 perfect. This is a modest signal, not a verdict. XGBoost wasn't better: logistic regression's
-advantage is -0.00033 to +0.00072 for new businesses (a tie) and +0.00155 to
-+0.00219 for all loans (95% ranges).
+advantage is -0.00033 to +0.00072 for new businesses (a tie) and +0.00150 to
++0.00223 for all loans (95% ranges).
 
 Of new businesses, the tenth it called safest had their loans written off 0.4% of the time, and the
 riskiest tenth 9.6% (the model

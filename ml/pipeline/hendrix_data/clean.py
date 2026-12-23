@@ -169,6 +169,7 @@ _SBA_COLUMNS = [
     "firstdisbursementdate",
     "terminmonths",
     "naicscode",
+    "naicsdescription",
     "projectstate",
     "businessage",
     "businesstype",
@@ -236,6 +237,7 @@ def _sba_file(path: Path) -> pl.DataFrame:
         .alias("ended"),
         _number("terminmonths").alias("term_months"),
         pl.col("naicscode").alias("naics"),
+        pl.col("naicsdescription").str.strip_chars(' "').alias("industry"),
         pl.col("projectstate").alias("state"),
         pl.when(age.is_null() | age.is_in(_SBA_AGE_UNKNOWN))
         .then(None)

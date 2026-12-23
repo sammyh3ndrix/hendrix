@@ -56,6 +56,7 @@ def loan(**changes) -> dict:
         "FirstDisbursementDate": "2015-02-01",
         "TermInMonths": "84",
         "NaicsCode": "722511",
+        "NaicsDescription": "Full-Service Restaurants",
         "ProjectState": "TX",
         "BusinessAge": "Startup, Loan Funds will Open Business",
         "BusinessType": "CORPORATION",

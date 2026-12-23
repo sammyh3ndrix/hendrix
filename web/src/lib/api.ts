@@ -15,6 +15,22 @@ export type Model = {
   blocks: Block[];
   evidence?: Evidence[];
   priors?: string;
+  similar?: Similar;
+};
+
+/** What to look up in the SBA's loan records. */
+export type Similar = { amount: number; state: string; new: boolean; franchise: boolean };
+/** Shares of similar businesses whose loan was written off within five years. */
+export type LoanRisk = {
+  calm: number;
+  typical: number;
+  downturn: number;
+  worst_year: number;
+  average: number;
+  industry?: string;
+  amount_used: number;
+  loans: number;
+  years: [number, number];
 };
 
 /** Money is in cents: hundredths of the currency. */
@@ -47,6 +63,7 @@ export type Result = Summary & {
   streams: { id: string; units: Spread }[];
   drivers: Driver[];
   updates?: Update[];
+  similar?: LoanRisk;
 };
 
 export type Run = { id: string; assumptions: Model; result: Result };

@@ -13,6 +13,7 @@ import (
 	"github.com/anthropics/anthropic-sdk-go/v2"
 
 	"github.com/sammyh3ndrix/hendrix/api/internal/priors"
+	"github.com/sammyh3ndrix/hendrix/api/internal/repayment"
 	"github.com/sammyh3ndrix/hendrix/api/internal/sim"
 )
 
@@ -23,6 +24,7 @@ const (
 	evidenceTool = "add_evidence"
 	goalTool     = "solve_for_goal"
 	stressTool   = "stress_test"
+	similarTool  = "check_similar_businesses"
 )
 
 // Rater converts currencies. fx.Rates is one.
@@ -59,6 +61,7 @@ func (b *toolbox) run(ctx context.Context, name string, input []byte) (text stri
 		if err := strictJSON(input, &m); err != nil {
 			return err.Error(), true
 		}
+		m.Similar = nil // only check_similar_businesses sets it
 		return b.simulate(ctx, m)
 
 	case evidenceTool:
@@ -113,8 +116,47 @@ func (b *toolbox) run(ctx context.Context, name string, input []byte) (text stri
 		}
 		b.turn.Show("stress", report)
 		return stressSummary(*b.current, report), false
+
+	case similarTool:
+		if b.current == nil {
+			return "There is no model yet. Run a simulation first.", true
+		}
+		var s repayment.Business
+		if err := strictJSON(input, &s); err != nil {
+			return err.Error(), true
+		}
+		if problem := similarProblem(*b.current, s); problem != "" {
+			return problem, true
+		}
+		m := *b.current
+		m.Similar = &s
+		return b.simulate(ctx, m)
 	}
 	return "Unknown tool: " + name, true
+}
+
+// hasLoanRecords reports whether SBA loans say anything about this model: they're only for whole
+// businesses in the US.
+func hasLoanRecords(m sim.Model) bool { return m.Country == "USA" && !m.IsFeature() }
+
+func similarProblem(m sim.Model, s repayment.Business) string {
+	switch {
+	case m.IsFeature():
+		return "These records are about whole businesses, not features. Carry on without them."
+	case !hasLoanRecords(m):
+		return "These records only cover the US, and this model isn't set in the USA. Carry on without them, " +
+			"and if the user asks, say there's no loan data for their country."
+	case s.State != "" && !repayment.KnowsState(s.State):
+		return fmt.Sprintf("%q isn't a US state. Use two letters, such as GA, or leave it empty.", s.State)
+	}
+	r, err := repayment.Estimate(s)
+	if err != nil {
+		return "amount must be above zero: the loan they'd need, in US dollars."
+	}
+	if s.Industry != "" && r.Industry == "" {
+		return fmt.Sprintf("%q isn't a NAICS code. Use 2 to 6 digits, or leave it empty.", s.Industry)
+	}
+	return ""
 }
 
 func (b *toolbox) simulate(ctx context.Context, m sim.Model) (string, bool) {
@@ -202,6 +244,13 @@ func prepare(ctx context.Context, m *sim.Model, current *sim.Model, rates Rater,
 			}
 		}
 	}
+	// So does the look at similar businesses, as long as it still makes sense.
+	if current != nil && m.Similar == nil {
+		m.Similar = current.Similar
+	}
+	if !hasLoanRecords(*m) {
+		m.Similar = nil
+	}
 	return errors.Join(errs...)
 }
 
@@ -275,7 +324,43 @@ func summary(m sim.Model, r sim.Result) string {
 	if len(r.Updates) > 0 {
 		out["changed_by_evidence"] = r.Updates
 	}
+	if m.Similar != nil && r.Similar != nil {
+		out["similar_businesses_with_sba_loans"] = similarSummary(*m.Similar, *r.Similar)
+	}
 	return compact(out)
+}
+
+func similarSummary(b repayment.Business, r repayment.Risk) map[string]any {
+	industry := "all industries"
+	if r.Industry != "" {
+		industry = fmt.Sprintf("%s (%s)", r.Industry, b.Industry)
+	}
+	group := "average_existing_business_in_a_typical_year"
+	if b.New {
+		group = "average_new_business_in_a_typical_year"
+	}
+	out := map[string]any{
+		"industry": industry,
+		"loan_usd": math.Round(b.Amount),
+		"loan_written_off_within_five_years": map[string]string{
+			"calm_year": smallPercent(r.Calm), "typical_year": smallPercent(r.Typical),
+			fmt.Sprintf("downturn_like_%d", r.WorstYear): smallPercent(r.Downturn),
+			group: smallPercent(r.Average),
+		},
+		"note": "Check that the industry is right. This is about loans that weren't repaid, not businesses that failed, " +
+			"and only covers businesses a bank said yes to. It says nothing about whether this person would get a loan.",
+	}
+	if r.AmountUsed != b.Amount {
+		out["worked_out_for_loan_usd"] = r.AmountUsed
+	}
+	return out
+}
+
+func smallPercent(share float64) string {
+	if share < 0.01 {
+		return "under 1%"
+	}
+	return percent(share)
 }
 
 func goalSummary(m sim.Model, answers []sim.Answer) string {
@@ -401,6 +486,17 @@ func tools() []anthropic.BetaToolUnionParam {
 		tool(stressTool, "Replay the current model with one thing going wrong at a time: less demand, a slow season, a price war, "+
 			"opening late, slow payers, dearer supplies, ads or running costs, and for a feature, a slow build, low adoption or a weak effect. "+
 			"Shows how fragile the plan is. The results appear on the canvas.", map[string]any{}),
+		tool(similarTool, "How US businesses like this one did with SBA-backed loans: the share whose loan was written off within five years, "+
+			"in a calm year, a typical one and a downturn, from about a million real loans. US businesses only, not features. "+
+			"Needs a model first. The answer appears on the canvas and stays with the idea, so call it again only if what you sent changes.", map[string]any{
+			"amount":     map[string]any{"type": "number", "description": "The loan they'd need, in US dollars. If they haven't said, use the loan in the model, or else the typical cash needed."},
+			"industry":   map[string]any{"type": "string", "description": "NAICS code, as many digits as you're sure of (2 to 6), or empty. The result names it in words: check it's right."},
+			"state":      map[string]any{"type": "string", "description": "Two letters, such as GA, or empty if unknown."},
+			"new":        map[string]any{"type": "boolean", "description": "True if it hasn't opened yet or is under two years old."},
+			"franchise":  map[string]any{"type": "boolean"},
+			"jobs":       map[string]any{"type": "integer", "description": "People working in it, the owner included, or 0 if unknown."},
+			"legal_form": map[string]any{"type": "string", "enum": []string{"corporation", "individual", "partnership"}, "description": "corporation covers LLCs, and is the one to use if unknown. individual means a sole proprietor."},
+		}),
 	}
 }
 

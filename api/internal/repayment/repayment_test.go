@@ -46,6 +46,23 @@ func TestEveryAnswerIsPossibleAndInOrder(t *testing.T) {
 	}
 }
 
+func TestNamesTheIndustry(t *testing.T) {
+	for code, want := range map[string]string{
+		"722511": "Full-Service Restaurants", "7225": "Hotels, restaurants and bars",
+		"722599": "Hotels, restaurants and bars", "": "", "7": "", "99": "",
+	} {
+		if r, _ := Estimate(Business{Amount: 50_000, Industry: code}); r.Industry != want {
+			t.Errorf("%q = %q, want %q", code, r.Industry, want)
+		}
+	}
+	if !KnowsState("ga") || KnowsState("ZZ") || KnowsState("") {
+		t.Error("states are wrong")
+	}
+	if r, _ := Estimate(Business{Amount: 50_000}); r.Average <= 0 || r.Years[0] != 2001 || r.Years[1] < 2020 {
+		t.Errorf("%+v", r)
+	}
+}
+
 func TestGapsAndEdges(t *testing.T) {
 	known, _ := Estimate(Business{Amount: 50_000, New: true, Jobs: int(model.UsualJobs)})
 	if unknown, _ := Estimate(Business{Amount: 50_000, New: true}); unknown != known {

@@ -20,6 +20,7 @@ def records(n: int, **changes) -> pl.DataFrame:
         "outcome": "repaid",
         "years": 6.0,
         "naics": "722511",
+        "industry": "Full-Service Restaurants",
         "state": "TX",
         "new_business": True,
         "legal_form": "corporation",

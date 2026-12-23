@@ -124,7 +124,7 @@ func (c *Claude) stream(ctx context.Context, params anthropic.BetaMessageNewPara
 			if e.ContentBlock.Type == "tool_use" {
 				t.Status(map[string]string{
 					lookUpTool: "Looking up similar businesses", simulateTool: "Building the model",
-					evidenceTool: "Adding what happened", goalTool: "Setting up the goal", stressTool: "Choosing stress tests",
+					evidenceTool: "Adding what happened", similarTool: "Checking how similar businesses did", goalTool: "Setting up the goal", stressTool: "Choosing stress tests",
 				}[e.ContentBlock.Name])
 			}
 		case anthropic.BetaRawContentBlockDeltaEvent:

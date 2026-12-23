@@ -25,11 +25,13 @@ type line struct {
 	Typical   float64            `json:"typical"`
 	Downturn  float64            `json:"downturn"`
 	WorstYear int                `json:"worst_year"`
+	Average   float64            `json:"average"`
 }
 
 var model = func() (m struct {
 	Version  string `json:"version"`
 	Loans    int    `json:"loans"`
+	Years    [2]int `json:"years"`
 	New      line   `json:"new"`
 	Existing line   `json:"existing"`
 	Amount   struct {
@@ -37,8 +39,8 @@ var model = func() (m struct {
 		High float64 `json:"high"`
 	} `json:"amount"`
 	UsualJobs  float64            `json:"usual_jobs"`
-	NewTypical float64            `json:"new_business_typical"`
 	Industries map[string]float64 `json:"industries"`
+	Names      map[string]string  `json:"names"`
 	States     map[string]float64 `json:"states"`
 }) {
 	if err := json.Unmarshal(raw, &m); err != nil {
@@ -64,12 +66,17 @@ type Risk struct {
 	Typical  float64 `json:"typical"`  // in a middling year
 	Downturn float64 `json:"downturn"` // in the worst year on record, WorstYear
 
-	WorstYear  int     `json:"worst_year"`
-	NewTypical float64 `json:"new_business_typical"` // the average new business, to compare Typical with
+	WorstYear int `json:"worst_year"`
+	// Average is for every new business, or every existing one, in a typical year.
+	Average float64 `json:"average"`
+
+	// Industry is what the code means, in words, or empty if it isn't one we know.
+	Industry string `json:"industry,omitempty"`
 
 	// AmountUsed differs from the amount asked about when that was outside what the model has seen.
 	AmountUsed float64 `json:"amount_used"`
 	Loans      int     `json:"loans"` // how many the model learned from
+	Years      [2]int  `json:"years"` // when they were paid out: first and last year
 	Version    string  `json:"version"`
 }
 
@@ -102,8 +109,8 @@ func Estimate(b Business) (Risk, error) {
 		w["state_risk"]*math.Log(ratio(model.States, strings.ToUpper(b.State)))
 	return Risk{
 		Calm: share(z + m.Calm), Typical: share(z + m.Typical), Downturn: share(z + m.Downturn),
-		WorstYear: m.WorstYear, NewTypical: model.NewTypical,
-		AmountUsed: used, Loans: model.Loans, Version: model.Version,
+		WorstYear: m.WorstYear, Average: m.Average, Industry: name(b.Industry),
+		AmountUsed: used, Loans: model.Loans, Years: model.Years, Version: model.Version,
 	}, nil
 }
 
@@ -117,6 +124,20 @@ func industry(code string) float64 {
 		}
 	}
 	return 1
+}
+
+// name says what a code means: the industry itself, or failing that the sector it's in.
+func name(code string) string {
+	if n, ok := model.Names[code]; ok || len(code) < 2 {
+		return n
+	}
+	return model.Names[code[:2]]
+}
+
+// KnowsState reports whether the model has loans from a state or territory.
+func KnowsState(code string) bool {
+	_, ok := model.States[strings.ToUpper(code)]
+	return ok
 }
 
 func ratio(table map[string]float64, key string) float64 {

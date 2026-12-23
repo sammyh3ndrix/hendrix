@@ -154,7 +154,7 @@ function Workspace({ id }: { id: string }) {
       </div>
 
       <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(22rem,26rem)]">
-        <main className={`min-h-0 overflow-y-auto lg:block ${tab === "model" ? "" : "hidden"}`}>
+        <main className={`relative min-h-0 overflow-y-auto lg:block ${tab === "model" ? "" : "hidden"}`}>
           <Canvas run={run} insights={insights} loading={!loaded && !status} />
         </main>
         <aside
