@@ -98,7 +98,8 @@ jobs:
       - name: pgTAP policy tests
         run: supabase test db
       - name: Supabase database linter
-        run: supabase db lint --level warning --fail-on warning
+        # Only our own schema: Supabase's built-in ones change with its releases.
+        run: supabase db lint --schema public --level warning --fail-on warning
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: api/go.mod
